@@ -4835,6 +4835,12 @@ bool idPlayer::HandleSingleGuiCommand( idEntity *entityGui, idLexer *src ) {
 		return true;
 	}
 
+	if ( token.Icmp( "toggleObjectives" ) == 0 )
+	{
+		ToggleObjectivesGUI();
+		return true;
+	}
+
 	src->UnreadToken( &token );
 	return false;
 }
