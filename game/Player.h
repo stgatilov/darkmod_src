@@ -467,6 +467,7 @@ public:
 
 
 	idEntityPtr<idWeapon>	weapon;
+	idEntityPtr<idWeapon>	visible_hands;
 	idUserInterface *		hud;				// MP: is NULL if not local player
 
 	
