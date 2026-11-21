@@ -13204,6 +13204,11 @@ void idAI::RestoreMove(const idMoveState& saved)
 	}
 }
 
+idCVar tdm_ai_showGround(
+	"tdm_ai_showGround", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+	"Show information about ground state/entity of nearby AIs"
+);
+
 void idAI::ShowDebugInfo()
 {
 	// DarkMod: Show debug info
@@ -13222,6 +13227,19 @@ void idAI::ShowDebugInfo()
 	if ( cv_ai_dest_show.GetBool() )
 	{
 		gameRenderWorld->DebugArrow(colorYellow, physicsObj.GetOrigin(), move.moveDest, 5);
+	}
+
+	if (tdm_ai_showGround.GetBool())
+	{
+		float distToPlayer = ( gameLocal.GetLocalPlayer()->GetEyePosition() - GetPhysics()->GetOrigin() ).Length();
+		bool displayGood = ( tdm_ai_showGround.GetInteger() == 2 || distToPlayer < 500.0f );
+		if (!physicsObj.OnGround() && GetMoveType() != MOVETYPE_FLY) {
+			gameRenderWorld->DebugText("Ground: NONE!", physicsObj.GetOrigin(), 0.25f, colorRed, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1);
+		} else if (displayGood) {
+			const idEntity *grent = physicsObj.GetGroundEntity();
+			const char *grname = grent ? grent->name.c_str() : "[null]";
+			gameRenderWorld->DebugText(va("Ground: %s", grname), physicsObj.GetOrigin(), 0.25f, colorGreen, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1);
+		}
 	}
 
 	if (cv_ai_task_show.GetBool())
