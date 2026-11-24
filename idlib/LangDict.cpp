@@ -133,7 +133,7 @@ void idLangDict::Merge( const idLangDict &dict, bool override ) {
 idLangDict::GetString
 ============
 */
-const char *idLangDict::GetString( const char *str, const bool dowarn ) const {
+const char *idLangDict::GetString( const char *str ) const {
 
 	if ( str == NULL || str[0] == '\0' ) {
 		return "";
@@ -150,10 +150,7 @@ const char *idLangDict::GetString( const char *str, const bool dowarn ) const {
 		}
 	}
 
-	if (dowarn)
-	{
-		idLib::common->Warning( "Unknown string id %s", str );
-	}
+	idLib::common->Warning( "Unknown string id %s", str );
 	return str;
 }
 
