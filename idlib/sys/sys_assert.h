@@ -29,12 +29,17 @@ bool AssertFailed( const char *file, int line, const char *expression );
 // are true for subsequent analysis.
 //lint -function( exit, AssertFailed )
 
-// stgatilov: leave asserts enabled in "Debug Fast"
-// despite NDEBUG being defined by builtin VC rules (because of Release CRT)
+#ifdef _MSC_VER
+	// stgatilov: leave asserts enabled in "Debug Fast"
+	// despite NDEBUG being defined by builtin VC rules (because of Release CRT)
+	#define ID_ENABLE_ASSERT defined( _DEBUG ) || defined( EXPLICIT_OPTIMIZATION ) || defined( _lint )
+#else
+	// stgatilov: outside Windows use default C rules
+	#define ID_ENABLE_ASSERT !defined( NDEBUG )
+#endif
 
 //====================== assert in debug mode =======================
-#if defined( _DEBUG ) || defined( _lint ) || defined( EXPLICIT_OPTIMIZATION )
-
+#if ID_ENABLE_ASSERT
 
 #undef assert
 
@@ -51,7 +56,7 @@ bool AssertFailed( const char *file, int line, const char *expression );
 #define verify( x )		( ( x ) ? true : ( AssertFailed( __FILE__, __LINE__, #x ), false ) )
 
 
-#else // _DEBUG
+#else // ID_ENABLE_ASSERT
 
 //====================== assert in release mode =======================
 
@@ -63,7 +68,7 @@ bool AssertFailed( const char *file, int line, const char *expression );
 
 #define verify( x )		( ( x ) ? true : false )
 
-#endif // _DEBUG
+#endif // ID_ENABLE_ASSERT
 
 //=====================================================================
 
