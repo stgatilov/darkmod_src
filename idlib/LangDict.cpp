@@ -17,35 +17,13 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #pragma hdrstop
 
 
-
-/*
-============
-idLangDict::idLangDict
-============
-*/
-idLangDict::idLangDict( void ) {
-	args.SetGranularity( 256 );
-	hash.SetGranularity( 256 );
-	hash.ClearFree( 4096, 8192 );
-}
-
-/*
-============
-idLangDict::~idLangDict
-============
-*/
-idLangDict::~idLangDict( void ) {
-	Clear();
-}
-
 /*
 ============
 idLangDict::Clear
 ============
 */
 void idLangDict::Clear( void ) {
-	args.Clear();
-	hash.Clear();
+	mapStr.Clear();
 }
 
 /*
@@ -79,20 +57,19 @@ bool idLangDict::LoadLegacy( const char *fileName, const idStr &remap ) {
 			if ( tok2 == "}" ) {
 				break;
 			}
-			idLangKeyValue kv;
-			kv.key = tok;
-			kv.value = tok2;
+			idStr key = tok;
+			idStr value = tok2;
 			{
 				// Tels: fix #2812, some characters like 0xFF ("я" in russian) are not rendered
 				// in the GUI, so replace them (as the font contains the characters elsewhere).
 				// If we were given a replacement table, use it to exchange the characters:
-				kv.value.RemapI18nLegacy( remap.Length() / 2, remap.c_str() );
+				value.RemapI18nLegacy( remap.Length() / 2, remap.c_str() );
 			}
-			assert( kv.key.Cmpn( STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
-			hash.Add( GetHashKey( kv.key ), args.Append( kv ) );
+			assert( key.Cmpn( STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
+			mapStr.Set( key, value );
 		}
 	}
-	idLib::common->Printf( "I18N: %i strings read from %s\n", args.Num(), fileName );
+	idLib::common->Printf( "I18N: %i strings read from %s\n", mapStr.Num(), fileName );
 	idLib::fileSystem->FreeFile( (void*)buffer );
 	
 	return true;
@@ -104,27 +81,16 @@ idLangDict::Merge
 ============
 */
 void idLangDict::Merge( const idLangDict &dict, bool override ) {
-	for ( int i = 0; i < dict.args.Num(); i++ ) {
-		const idLangKeyValue &kv = dict.args[ i ];
-		int found = 0;
+	for (int i = 0; i < dict.mapStr.CellsNum(); i++) {
+		const idKeyVal<idStr, idStr> &kv = dict.mapStr.Ptr()[i];
+		if (dict.mapStr.IsEmpty(kv))
+			continue;
 
-		int hashKey = GetHashKey( kv.key );
-		for ( int i = hash.First( hashKey ); i != -1; i = hash.Next( i ) ) {
-			if ( args[i].key.Cmp( kv.key ) == 0 ) {
-				found++;
-
-				if ( override ) {
-					args[i].value = kv.value;	// override
-				} else {
-					// skip
-				}
-			}
-		}
-
-		if ( !found ) {
-			// new key
-			hash.Add( hashKey, args.Append( kv ) );
-		}
+		if (override) {
+			mapStr.Set(kv.key, kv.value);
+		} else {
+			mapStr.AddIfNew(kv.key, kv.value);
+ 		}
 	}
 }
 
@@ -143,12 +109,8 @@ const char *idLangDict::GetString( const char *str ) const {
 		return str;
 	}
 
-	int hashKey = GetHashKey( str );
-	for ( int i = hash.First( hashKey ); i != -1; i = hash.Next( i ) ) {
-		if ( args[i].key.Cmp( str ) == 0 ) {
-			return args[i].value;
-		}
-	}
+	if ( idKeyVal<idStr, idStr> *elem = mapStr.Find( str ) )
+		return elem->value;
 
 	idLib::common->Warning( "Unknown string id %s", str );
 	return str;
@@ -160,13 +122,7 @@ idLangDict::Contains
 ============
 */
 bool idLangDict::Contains( const char *str ) const {
-	int hashKey = GetHashKey( str );
-	for ( int i = hash.First( hashKey ); i != -1; i = hash.Next( i ) ) {
-		if ( args[i].key.Cmp( str ) == 0 ) {
-			return true;
-		}
-	}
-	return false;
+	return mapStr.Find( str ) != NULL;
 }
 
 /*
@@ -175,23 +131,7 @@ idLangDict::AddKeyVal
 ============
 */
 void idLangDict::AddKeyVal( const char *key, const char *val ) {
-	idLangKeyValue kv;
-	kv.key = key;
-	kv.value = val;
-	assert( kv.key.Cmpn( STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
-	hash.Add( GetHashKey( kv.key ), args.Append( kv ) );
-}
-
-/*
-============
-idLangDict::GetHashKey
-============
-*/
-int idLangDict::GetHashKey( const char *str ) const {
-	//stgatilov #5261: generic string hashing algorithm (djb2), no assert
-	int hashKey = 5381;
-	for ( str += STRTABLE_ID_LENGTH; str[0] != '\0'; str++ ) {
-		hashKey = (hashKey << 5) + hashKey + str[0];
-	}
-	return hashKey;
+	assert( idStr::Cmpn( key, STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
+	assert( !mapStr.Find( key ) );
+	mapStr.Set( key, val );
 }
