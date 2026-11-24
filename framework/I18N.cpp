@@ -589,8 +589,8 @@ static idLangDict LoadGetTextFileUtf8( const char *filename, bool isTemplate, co
 
 			// TDM convention: replacement key is actually in context instead of id
 			idStr key = currCtxt;
-			if (key.CmpPrefix(STRTABLE_ID)) {
-				src.Warning("Msgctxt must start with %s", STRTABLE_ID);
+			if (key.CmpPrefix(STRTABLE_STR)) {
+				src.Warning("Msgctxt must start with %s", STRTABLE_STR);
 				continue;
 			}
 			idStr valueUtf8 = (isTemplate ? currId : currStr);

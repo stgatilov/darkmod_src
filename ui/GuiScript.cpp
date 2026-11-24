@@ -622,7 +622,7 @@ void idGuiScript::FixupParms(idWindow *win) {
 					}
 				}
 
-				if ( idStr::Cmpn( str->c_str(), STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 ) {
+				if ( idStr::Cmpn( str->c_str(), STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0 ) {
 					str->Set( common->Translate( str->c_str() ) );
 				} else if ( precacheBackground ) {
 					const idMaterial *mat = declManager->FindMaterial( str->c_str() );

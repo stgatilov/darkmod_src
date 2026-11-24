@@ -65,7 +65,7 @@ bool idLangDict::LoadLegacy( const char *fileName, const idStr &remap ) {
 				// If we were given a replacement table, use it to exchange the characters:
 				value.RemapI18nLegacy( remap.Length() / 2, remap.c_str() );
 			}
-			assert( key.Cmpn( STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
+			assert( key.Cmpn( STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0 );
 			mapStr.Set( key, value );
 		}
 	}
@@ -105,7 +105,7 @@ const char *idLangDict::GetString( const char *str ) const {
 		return "";
 	}
 
-	if ( idStr::Cmpn( str, STRTABLE_ID, STRTABLE_ID_LENGTH ) != 0 ) {
+	if ( idStr::Cmpn( str, STRTABLE_STR, STRTABLE_STR_LENGTH ) != 0 ) {
 		return str;
 	}
 
@@ -131,7 +131,7 @@ idLangDict::AddKeyVal
 ============
 */
 void idLangDict::AddKeyVal( const char *key, const char *val ) {
-	assert( idStr::Cmpn( key, STRTABLE_ID, STRTABLE_ID_LENGTH ) == 0 );
+	assert( idStr::Cmpn( key, STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0 );
 	assert( !mapStr.Find( key ) );
 	mapStr.Set( key, val );
 }
