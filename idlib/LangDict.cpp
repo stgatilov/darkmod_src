@@ -104,19 +104,37 @@ idLangDict::GetString
 ============
 */
 const char *idLangDict::GetString( const char *str ) const {
-
 	if ( str == NULL || str[0] == '\0' ) {
 		return "";
 	}
 
-	if ( !isStrPlaceholder( str ) ) {
+	if ( isStrPlaceholder( str ) ) {
+		// #str_xyz placeholder
+		if ( idKeyVal<idStr, idStr> *elem = mapStr.Find( str ) )
+			return elem->value;
+		idLib::common->Warning( "Unknown string id %s", str );
 		return str;
 	}
 
-	if ( idKeyVal<idStr, idStr> *elem = mapStr.Find( str ) )
-		return elem->value;
+	// full-text replacement
+	if ( idKeyVal<idStr, idStr> *elem = mapStr.Find( str ) ) {
+		str = elem->value;
+	}
 
-	idLib::common->Warning( "Unknown string id %s", str );
+	// remove tie-breaker IDs from string regardless of translations
+	int begId = idStr::FindText(str, STRTABLE_ID_START);
+	if (begId >= 0) {
+		int endId = idStr::FindText(str, STRTABLE_ID_END, true, begId + STRTABLE_ID_LEN);
+		if (endId >= 0) {
+			// thread-unsafe!
+			static idStr result;
+			result.Clear();
+			result.Append(str + 0, begId);
+			result.Append(str + endId + STRTABLE_ID_LEN);
+			return result.c_str();
+		}
+	}
+
 	return str;
 }
 
@@ -135,7 +153,6 @@ idLangDict::AddKeyVal
 ============
 */
 void idLangDict::AddKeyVal( const char *key, const char *val ) {
-	assert( isStrPlaceholder( key ) );
-	assert( !mapStr.Find( key ) );
-	mapStr.Set( key, val );
+	bool added = mapStr.Set( key, val );
+	assert( added );
 }

@@ -30,6 +30,7 @@ public:
 	bool					LoadLegacy( const char *fileName, const idStr &remap );
 	void					Merge( const idLangDict &dict, bool override );
 
+	// note: may return pointer to internal buffer
 	const char *			GetString( const char *str ) const;
 	bool					Contains( const char *str ) const;
 

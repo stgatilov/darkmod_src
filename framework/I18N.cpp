@@ -537,6 +537,8 @@ static idLangDict LoadGetTextFileUtf8( const char *filename, bool isTemplate, co
 	if (!src.LoadFile(filename))
 		return result;
 
+	idHashMap<idStr, int> idsSet;
+
 	int presenceMask = 0;
 	idStr currCtxt, currId, currStr;
 
@@ -577,22 +579,47 @@ static idLangDict LoadGetTextFileUtf8( const char *filename, bool isTemplate, co
 				continue;
 			}
 
-			// TDM-specific: context is required now because it contains key to replace
-			if (!(mask & 0x1))
-				src.Warning("Missing msgctxt on item");
 			if (!(mask & 0x2))
 				src.Warning("Missing msgid on item");
 
-			// TDM special: such items are also treated as comments
-			if (currCtxt.Icmp("##") == 0)
-				continue;
+			idStr key;
+			if (mask & 0x1) {
+				// TDM-specific: entry with context must be #str_* placeholder
 
-			// TDM convention: replacement key is actually in context instead of id
-			idStr key = currCtxt;
-			if (!idLangDict::isStrPlaceholder(key)) {
-				src.Warning("Msgctxt must start with %s", STRTABLE_STR);
-				continue;
+				// TDM special: such items are also treated as comments
+				if (currCtxt.Icmp("##") == 0)
+					continue;
+
+				// TDM convention: replacement key is actually in context instead of id
+				key = currCtxt;
+				if (!idLangDict::isStrPlaceholder(key)) {
+					src.Warning("Msgctxt must start with %s", STRTABLE_STR);
+					continue;
+				}
 			}
+			else {
+				// standard full-text replacement
+				key = currId;
+				if (idLangDict::isStrPlaceholder(key)) {
+					src.Warning("Msgid must not start with %s", STRTABLE_STR);
+					continue;
+				}
+
+				// check for #id_*_di# tie-breakers
+				int begId = idStr::FindText(key, STRTABLE_ID_START);
+				if (begId >= 0) {
+					int endId = idStr::FindText(key, STRTABLE_ID_END, true, begId + STRTABLE_ID_LEN);
+					if (endId >= 0) {
+						idStr tieId = key.Mid(begId, endId - begId);
+						bool isNew = idsSet.AddIfNew(tieId, 0);
+						if (!isNew)
+							src.Warning("Duplicate tie-breaker %s", tieId.c_str());
+					} else {
+						src.Warning("Tie-breaker %s opens but not closes", STRTABLE_ID_START);
+					}
+				}
+			}
+
 			idStr valueUtf8 = (isTemplate ? currId : currStr);
 			// TDM special: empty output string is considered "this item is missing"
 			if (valueUtf8.IsEmpty())
