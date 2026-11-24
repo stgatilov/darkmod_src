@@ -17,6 +17,10 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #pragma hdrstop
 
 
+bool idLangDict::isStrPlaceholder( const char *key ) {
+	return idStr::Cmpn( key, STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0;
+}
+
 /*
 ============
 idLangDict::Clear
@@ -65,7 +69,7 @@ bool idLangDict::LoadLegacy( const char *fileName, const idStr &remap ) {
 				// If we were given a replacement table, use it to exchange the characters:
 				value.RemapI18nLegacy( remap.Length() / 2, remap.c_str() );
 			}
-			assert( key.Cmpn( STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0 );
+			assert( isStrPlaceholder(key) );
 			mapStr.Set( key, value );
 		}
 	}
@@ -105,7 +109,7 @@ const char *idLangDict::GetString( const char *str ) const {
 		return "";
 	}
 
-	if ( idStr::Cmpn( str, STRTABLE_STR, STRTABLE_STR_LENGTH ) != 0 ) {
+	if ( !isStrPlaceholder( str ) ) {
 		return str;
 	}
 
@@ -131,7 +135,7 @@ idLangDict::AddKeyVal
 ============
 */
 void idLangDict::AddKeyVal( const char *key, const char *val ) {
-	assert( idStr::Cmpn( key, STRTABLE_STR, STRTABLE_STR_LENGTH ) == 0 );
+	assert( isStrPlaceholder( key ) );
 	assert( !mapStr.Find( key ) );
 	mapStr.Set( key, val );
 }

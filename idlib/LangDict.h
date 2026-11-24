@@ -37,6 +37,8 @@ public:
 							// adds the value and key as passed without checks
 	void					AddKeyVal( const char *key, const char *val );
 
+	static bool				isStrPlaceholder( const char *key );
+
 private:
 	idHashMap<idStr, idStr> mapStr;
 };

@@ -589,7 +589,7 @@ static idLangDict LoadGetTextFileUtf8( const char *filename, bool isTemplate, co
 
 			// TDM convention: replacement key is actually in context instead of id
 			idStr key = currCtxt;
-			if (key.CmpPrefix(STRTABLE_STR)) {
+			if (!idLangDict::isStrPlaceholder(key)) {
 				src.Warning("Msgctxt must start with %s", STRTABLE_STR);
 				continue;
 			}
