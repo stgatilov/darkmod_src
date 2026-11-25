@@ -1100,9 +1100,7 @@ void idWeapon::GetWeaponDef( const char *objectname, int ammoinclip ) {
 	}
 	
 	// spawn any weapon attachments we might have
-	const idKeyValue* KeyVal = NULL;
-	if (strcmp(objectname, "atdm:weapon_unarmed") != 0 || strcmp(name, "player1_visible_hands") == 0)
-		KeyVal = weaponDef->dict.MatchPrefix("def_attach", NULL);
+	const idKeyValue *KeyVal = weaponDef->dict.MatchPrefix( "def_attach", NULL );
 	idEntity *ent(NULL);
 
 	while ( KeyVal ) 
