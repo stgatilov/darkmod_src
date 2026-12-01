@@ -56,6 +56,9 @@ idCVar	idSessionLocal::com_guid( "com_guid", "", CVAR_SYSTEM | CVAR_ARCHIVE | CV
 // SteveL #4161: Support > 1 quicksave
 idCVar	idSessionLocal::com_numQuickSaves( "com_numQuickSaves", "2", CVAR_GAME | CVAR_NOCHEAT | CVAR_INTEGER | CVAR_ARCHIVE, 
 	"How many quicksaves to retain. Reducing the number won't delete any that you already have.", 1.0f, 100000.0f );
+idCVar	idSessionLocal::com_quickSaveName( "com_quickSaveName", "Quicksave", CVAR_GAME | CVAR_NOCHEAT | CVAR_ARCHIVE,
+	"Base name of the quicksave file. Suffix '_N.save' is appended." );
+
 
 // stgatilov: allow choosing format for savegame previews
 idCVar	com_savegame_preview_format( "com_savegame_preview_format", "jpg", CVAR_GAME | CVAR_ARCHIVE, "Image format used to store previews for game saves: tga/jpg." );
@@ -1668,8 +1671,7 @@ const idStr GetNextQuicksaveFilename()
 	// Count the number of quicksaves and remember the oldest one we saw
 	idStr oldestFile;
 	int quicksaveCounter = 0;
-	idStr quicksaveName = common->Translate( "#str_07178" );
-	quicksaveName.Replace( " ", "_" ); // grayman #4398
+	idStr quicksaveName = idSessionLocal::com_quickSaveName.GetString();
 
 	for ( int i = 0; i < fileList.Num(); i++ )
 	{
@@ -1708,9 +1710,8 @@ const idStr GetMostRecentQuicksaveFilename()
 
 	// fileTimes is sorted, most recent first. Find the first quick save
 	idStr filename;
-	idStr quicksaveName = common->Translate( "#str_07178" );
-	quicksaveName.Replace( " ", "_" ); // grayman #4398
-	
+	idStr quicksaveName = idSessionLocal::com_quickSaveName.GetString();
+
 	int idx = 0;
 	for ( ; idx < fileList.Num(); idx++ )
 	{

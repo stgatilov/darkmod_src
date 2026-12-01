@@ -199,6 +199,8 @@ public:
 
 	// SteveL #4161: Support > 1 quicksave
 	static idCVar		com_numQuickSaves;
+	// stgatilov: allow to customize quicksave name
+	static idCVar		com_quickSaveName;
 
 	int					timeHitch;
 
