@@ -8984,11 +8984,7 @@ idPlayer::GetViewPos
 void idPlayer::GetViewPos( idVec3 &origin, idMat3 &axis ) const {
 	idAngles angles;
 
-	if ( usePeekView ) // grayman #4882
-	{
-		origin = peekEntityViewOrigin;
-		return;
-	}
+	
 
 	// if dead, fix the angle and don't add any kick
 	if ( health <= 0 ) {
@@ -9007,6 +9003,13 @@ void idPlayer::GetViewPos( idVec3 &origin, idMat3 &axis ) const {
 		origin += physicsObj.GetGravityNormal() * g_viewNodalZ.GetFloat();
 		origin += axis[0] * g_viewNodalX.GetFloat() + axis[2] * g_viewNodalZ.GetFloat();
 	}
+
+	// Peeking changes the eye position but must not bypass view-axis setup.
+	if ( usePeekView ) // grayman #4882
+	{
+		origin = peekEntityViewOrigin;
+	}
+
 }
 
 /*
@@ -12956,7 +12959,7 @@ void idPlayer::Event_setSavePermissions(int sp)
 	savePermissions=sp;
 }
 
-void idPlayer::Event_SetPeekView(int state,idVec3 origin)
+void idPlayer::Event_SetPeekView(int state, const idVec3 &origin)
 {
 	// state can be one of these:
 	// 1 = turn on peeking view
