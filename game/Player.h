@@ -541,6 +541,13 @@ public:
 	idVec3					firstPersonViewOrigin;
 	idMat3					firstPersonViewAxis;
 
+	// Transient world-space offset for the detached first-person camera.
+	// It is initialized when pm_cameraDistance is enabled and then follows
+	// player translation without rotating when the player turns.
+	idVec3					detachedCameraOffset;
+	float					detachedCameraDistance;
+	bool					detachedCameraActive;
+
 	idDragEntity			dragEntity;
 
 	// A pointer to our weaponslot.

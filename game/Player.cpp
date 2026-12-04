@@ -578,6 +578,9 @@ idPlayer::idPlayer() :
 
 	firstPersonViewOrigin	= vec3_zero;
 	firstPersonViewAxis		= mat3_identity;
+	detachedCameraOffset	= vec3_zero;
+	detachedCameraDistance	= 0.0f;
+	detachedCameraActive	= false;
 
 	hipJoint				= INVALID_JOINT;
 	chestJoint				= INVALID_JOINT;
@@ -1064,6 +1067,9 @@ Prepare any resources used by the player.
 */
 void idPlayer::Spawn( void ) 
 {
+	detachedCameraOffset = vec3_zero;
+	detachedCameraDistance = 0.0f;
+	detachedCameraActive = false;
 	int			i;
 	idStr		temp;
 
@@ -8824,8 +8830,14 @@ void idPlayer::CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis ) {
 	idAngles	angles;
 	int			delta;
 
-	// CalculateRenderView must have been called first
-	const idVec3 &viewOrigin = firstPersonViewOrigin;
+	// CalculateRenderView must have been called first. When using the detached
+	// first-person camera, keep the view weapon attached to the actual camera
+	// origin (including collision clipping), rather than leaving it at the eyes.
+	idVec3 viewOrigin = firstPersonViewOrigin;
+	if ( detachedCameraActive && !pm_thirdPerson.GetBool() &&
+		!pm_thirdPersonDeath.GetBool() && renderView ) {
+		viewOrigin = renderView->vieworg;
+	}
 	const idMat3 &viewAxis = firstPersonViewAxis;
 
 	// these cvars are just for hand tweaking before moving a value to the weapon def
@@ -9170,7 +9182,65 @@ void idPlayer::CalculateRenderView( void ) {
 			renderView->viewID = VID_PLAYER_VIEW;// entityNumber + 1;
 		}
 		
-		// field of view
+		// Detached first-person camera. The offset is captured once when the
+		// feature is enabled, then remains fixed in world space. Consequently
+		// mouse-look rotates the camera at its displaced position instead of
+		// orbiting that position around the player's head. Since the base origin
+		// is recalculated from firstPersonViewOrigin every frame, the camera still
+		// follows all player translation, including strafing.
+		float requestedDistance = pm_cameraDistance.GetFloat();
+		if ( requestedDistance <= 0.0f && g_autoAspectRatioCorrection.GetBool() ) {
+			// 4:3 is the zero-offset reference. At 16:9 the automatic offset is
+			// 19 units. Scale the offset with the horizontal-FOV expansion that
+			// the old virtual-4:3 projection would have introduced:
+			// tan(oldHorizontalFov / 2) = 0.75 * aspect.
+			// The 19-unit 16:9 calibration therefore corresponds to a 57-unit
+			// reference distance. Clamp narrower-than-4:3 ratios to zero rather
+			// than moving the camera forward into the player.
+			const int viewWidth = renderSystem->GetScreenWidth();
+			const int viewHeight = renderSystem->GetScreenHeight();
+			if ( viewWidth > 0 && viewHeight > 0 ) {
+				const float aspect = float( viewWidth ) / float( viewHeight );
+				const float aspectExpansion = 0.75f * aspect - 1.0f;
+				const float calibrationExpansion = 0.75f * ( 16.0f / 9.0f ) - 1.0f;
+				requestedDistance = idMath::Fmax( 0.0f,
+					19.0f * aspectExpansion / calibrationExpansion );
+			}
+		}
+
+		if ( !pm_thirdPerson.GetBool() && !pm_thirdPersonDeath.GetBool() &&
+			requestedDistance > 0.0f ) {
+			if ( !detachedCameraActive ) {
+				idMat3 cameraYawAxis = idAngles( 0.0f, viewAngles.yaw, 0.0f ).ToMat3() *
+					physicsObj.GetGravityAxis();
+				detachedCameraOffset = -requestedDistance * cameraYawAxis[0];
+				detachedCameraDistance = requestedDistance;
+				detachedCameraActive = true;
+			} else if ( idMath::Fabs( requestedDistance - detachedCameraDistance ) > 0.001f ) {
+				// Adjust the distance without changing the captured direction.
+				if ( detachedCameraOffset.Normalize() == 0.0f ) {
+					idMat3 cameraYawAxis = idAngles( 0.0f, viewAngles.yaw, 0.0f ).ToMat3() *
+						physicsObj.GetGravityAxis();
+					detachedCameraOffset = -cameraYawAxis[0];
+				}
+				detachedCameraOffset *= requestedDistance;
+				detachedCameraDistance = requestedDistance;
+			}
+
+			idVec3 cameraEnd = firstPersonViewOrigin + detachedCameraOffset;
+			idBounds cameraBounds( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
+			trace_t cameraTrace;
+			gameLocal.clip.TraceBounds( cameraTrace, firstPersonViewOrigin, cameraEnd,
+				cameraBounds, MASK_SOLID, this );
+			renderView->vieworg = cameraTrace.endpos;
+		} else {
+			detachedCameraActive = false;
+			detachedCameraDistance = 0.0f;
+			detachedCameraOffset = vec3_zero;
+		}
+
+		// CalcFov preserves normal zoom transitions and gameplay FOV effects;
+		// idGameLocal::CalcFov applies the optional aspect-ratio correction.
 		gameLocal.CalcFov( CalcFov( true ), renderView->fov_x, renderView->fov_y );
 	}
 
