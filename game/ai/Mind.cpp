@@ -234,6 +234,46 @@ void Mind::InitStateQueue()
 	}
 }
 
+StatePtr Mind::FindState(const idStr& stateName) const
+{
+	for (StateQueue::const_iterator i = _stateQueue.begin(); i != _stateQueue.end(); ++i)
+	{
+		if ((*i)->GetName() == stateName)
+		{
+			return *i;
+		}
+	}
+
+	return StatePtr();
+}
+
+bool Mind::RemoveState(const idStr& stateName)
+{
+	idAI* owner = _owner.GetEntity();
+	assert(owner);
+
+	for (StateQueue::iterator i = _stateQueue.begin(); i != _stateQueue.end(); ++i)
+	{
+		if ((*i)->GetName() == stateName)
+		{
+			const bool wasCurrentState = (i == _stateQueue.begin());
+			(*i)->Cleanup(owner);
+			_stateQueue.erase(i);
+			if (wasCurrentState)
+			{
+				_switchState = true;
+			}
+			if (_stateQueue.empty())
+			{
+				PushState(STATE_DEFAULT);
+			}
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void Mind::ClearStates()
 {
 	idAI* owner = _owner.GetEntity();

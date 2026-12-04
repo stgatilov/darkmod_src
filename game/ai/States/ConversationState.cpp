@@ -175,7 +175,10 @@ void ConversationState::Think(idAI* owner)
 	if (!CheckAlertLevel(owner)) 
 	{
 		DM_LOG(LC_CONVERSATION, LT_DEBUG)LOGSTRING("Actor %s is too alert to continue a conversation\r", owner->GetName());
-		owner->GetMind()->SwitchState(owner->backboneStates[EObservant]);
+		// Keep this ConversationState on the mind's stack. Alert/search states
+		// temporarily take priority, then the conversation can resume when
+		// those states finish.
+		owner->GetMind()->PushState(owner->backboneStates[EObservant]);
 		return;
 	}
 

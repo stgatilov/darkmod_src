@@ -105,6 +105,13 @@ public:
 		return _stateQueue.front();
 	}
 
+	// Find a state anywhere in the stack. Suspended states remain alive below
+	// temporary alert/search states.
+	StatePtr FindState(const idStr& stateName) const;
+
+	// Remove a state from anywhere in the stack, running its cleanup hook.
+	bool RemoveState(const idStr& stateName);
+
 	// Returns the Memory structure, which holds the various mind variables
 	ID_INLINE Memory& GetMemory() {
 		return _memory;

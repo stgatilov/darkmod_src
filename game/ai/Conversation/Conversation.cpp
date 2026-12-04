@@ -180,16 +180,10 @@ void Conversation::End()
 			continue;
 		}
 
-		// Let's see if the AI is currently in a conversation.
-		ConversationStatePtr convState = 
-			std::dynamic_pointer_cast<ConversationState>(ai->GetMind()->GetState());
-
-		if (convState != NULL)
-		{
-			// End the conversation state
-			ai->GetMind()->EndState();
-			ai->m_InConversation = false; // grayman #3559
-		}
+		// The conversation may be suspended below temporary alert/search states.
+		// Remove it from anywhere in the mind stack when the conversation ends.
+		ai->GetMind()->RemoveState(STATE_CONVERSATION);
+		ai->m_InConversation = false; // grayman #3559
 	}
 }
 
@@ -249,6 +243,29 @@ bool Conversation::Process()
 	if (!CheckActorAvailability())
 	{
 		return false;
+	}
+
+	// A temporary alert/search state can sit above a participant's
+	// ConversationState. Pause the conversation as a whole until every actor
+	// is back in their conversation state; otherwise commands would run while
+	// one participant is investigating and the conversation would abort.
+	for (int i = 0; i < GetNumActors(); ++i)
+	{
+		idAI* actor = GetActor(i);
+		if (actor == NULL) return false;
+
+		ConversationStatePtr convState = GetConversationState(i);
+		if (convState == NULL) return false;
+
+		if (actor->GetMind()->GetState() != convState)
+		{
+			// Seeing/engaging an enemy is not a temporary interruption.
+			if (actor->GetEnemy() != NULL)
+			{
+				return false;
+			}
+			return true;
+		}
 	}
 
 	if (command->GetType() == ConversationCommand::EWaitForAllActors)
@@ -317,11 +334,12 @@ ConversationStatePtr Conversation::GetConversationState(int actor)
 	}
 
 	// Let's see if the AI can handle this conversation command
-	ConversationStatePtr convState = std::dynamic_pointer_cast<ConversationState>(ai->GetMind()->GetState());
+	ConversationStatePtr convState = std::dynamic_pointer_cast<ConversationState>(
+		ai->GetMind()->FindState(STATE_CONVERSATION));
 
 	if (convState == NULL)
 	{
-		// AI is not in ConversationState anymore
+		// AI is no longer part of this conversation.
 		DM_LOG(LC_CONVERSATION, LT_DEBUG)LOGSTRING("Conversation %s: ai %s is not in conversation mode anymore.\r", _name.c_str(), ai->name.c_str());
 		return ConversationStatePtr();
 	}
