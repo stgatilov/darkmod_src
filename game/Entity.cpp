@@ -6637,10 +6637,21 @@ void idEntity::ActivateTargets( idEntity *activator ) const
 		// Call the virtual function
 		ent->Activate(activator);
 		 		
-		for (int j = 0; j < MAX_RENDERENTITY_GUI; j++)
+		// atdm:gui_message is driven by the tdm_gui_message script object,
+		// which creates and manages its own player overlay.  Triggering the
+		// entity's spawnarg GUI here as well bypasses the script object's
+		// enabled check and causes a one-frame popup even after the message
+		// has been disabled (and also duplicates the intended overlay).
+		const char *scriptObject = ent->spawnArgs.GetString("scriptobject");
+		const bool scriptManagedMessage = idStr::Icmp(scriptObject, "tdm_gui_message") == 0;
+		if (!scriptManagedMessage)
 		{
-			if ( ent->renderEntity.gui[j] ) {
-				ent->renderEntity.gui[j]->Trigger(gameLocal.time);
+			for (int j = 0; j < MAX_RENDERENTITY_GUI; j++)
+			{
+				if (ent->renderEntity.gui[j])
+				{
+					ent->renderEntity.gui[j]->Trigger(gameLocal.time);
+				}
 			}
 		}
 	}
