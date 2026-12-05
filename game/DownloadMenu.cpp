@@ -18,6 +18,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 
 
 #include "DownloadMenu.h"
+#include "gamesys/SysCvar.h"
 #include "Missions/Download.h"
 #include "Missions/DownloadManager.h"
 
@@ -26,6 +27,16 @@ namespace
 	inline const char* GetPlural(int num, const char* singular, const char* plural)
 	{
 		return (num == 1) ? singular : plural;
+	}
+
+	// A localization-only entry has no mission archive URL: it represents an
+	// optional language pack for a mission that is already installed.
+	inline bool ShouldShowDownloadableMod(const DownloadableMod* mod)
+	{
+		if (cv_tdm_download_list_show_translations.GetBool())
+			return true;
+
+		return !(mod->missionUrls.Num() == 0 && mod->l10nPackUrls.Num() > 0);
 	}
 }
 
@@ -316,6 +327,15 @@ void CDownloadMenu::HandleCommands(const idStr& cmd, idUserInterface* gui)
 		}
 		UpdateDownloadableGUI( gui );
 	}
+	else if (cmd == "ondownloadtranslationfilter")
+	{
+		// Persist the Mission List Settings checkbox and rebuild the current results.
+		cv_tdm_download_list_show_translations.SetBool(gui->GetStateBool("download_list_show_translations"));
+		Search(gui);
+		SortDownloadableMods();
+		gui->SetStateInt("downloadAvailableList_scroll", 0);
+		UpdateDownloadableGUI(gui);
+	}
 	else if (cmd == "ondownloadsearch")
 	{
 		Search(gui);
@@ -327,7 +347,12 @@ void CDownloadMenu::HandleCommands(const idStr& cmd, idUserInterface* gui)
 
 void CDownloadMenu::ResetDownloadableList()
 {
-	_downloadableModList = gameLocal.m_MissionManager->GetPrimaryDownloadableMods();
+	_downloadableModList.Clear();
+	for (DownloadableMod* mod : gameLocal.m_MissionManager->GetPrimaryDownloadableMods())
+	{
+		if (ShouldShowDownloadableMod(mod))
+			_downloadableModList.Append(mod);
+	}
 }
 
 void CDownloadMenu::SortDownloadableMods()
@@ -360,6 +385,9 @@ void CDownloadMenu::Search(idUserInterface* gui)
 
 	// Populate mod list with search matches.
 	for (DownloadableMod* mod : gameLocal.m_MissionManager->GetPrimaryDownloadableMods()) {
+		if (!ShouldShowDownloadableMod(mod))
+			continue;
+
 		bool matched = false;
 		idStr title = mod->title;
 

@@ -4118,6 +4118,7 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		} else {
 			gui->SetStateString("download_list_direction", "guis/assets/mainmenu/sort_up");
 		}
+		gui->SetStateBool("download_list_show_translations", cv_tdm_download_list_show_translations.GetBool());
 
 		// Propagate the video CVARs to the GUI
 		gui->SetStateInt("video_aspectratio", cvarSystem->GetCVarInteger("r_aspectRatio"));
