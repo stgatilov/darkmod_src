@@ -939,7 +939,10 @@ bool R_GenerateSubViews( void ) {
 
 	// generate portalsky only in main 3D view (not in compass), and never nest portalsky subviews in each other
 	if ( !isInsidePortalSky && tr.viewDef->renderWorld == gameRenderWorld ) {
-		if ( gameLocal.portalSkyEnt.GetEntity() && ( gameLocal.IsPortalSkyActive() || g_stopTime.GetBool() ) && g_enablePortalSky.GetBool() ) {
+		// Render demos do not run the game-side player/PVS update which normally
+		// maintains portalSkyActive. The portal-sky entity and its render data are
+		// still present, so force the subview while replaying a render demo.
+		if ( gameLocal.portalSkyEnt.GetEntity() && ( gameLocal.IsPortalSkyActive() || g_stopTime.GetBool() || session->readDemo ) && g_enablePortalSky.GetBool() ) {
 			R_PortalRender();
 			subviews = true;
 		}

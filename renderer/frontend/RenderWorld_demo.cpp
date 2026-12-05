@@ -476,13 +476,20 @@ ReadRenderLight
 ================
 */
 void	idRenderWorldLocal::ReadRenderLight( ) {
-	renderLight_t	light;
+	renderLight_t	light = {};
     int				index, i;
     int				prelightModel, shader, referenceSound;
 
 	session->readDemo->ReadInt( index );
 	if ( index < 0 ) {
 		common->Error( "ReadRenderLight: index < 0 " );
+	}
+
+	// Render handles are allocated by the recording process.  A fresh
+	// playback world may have fewer slots, so reproduce the handle space
+	// before applying an update at the recorded index.
+	while ( lightDefs.Num() <= index ) {
+		lightDefs.Append( NULL );
 	}
 
 	session->readDemo->ReadMat3( light.axis );
@@ -637,13 +644,22 @@ ReadRenderEntity
 ================
 */
 void	idRenderWorldLocal::ReadRenderEntity() {
-	renderEntity_t		ent;
+	renderEntity_t		ent = {};
     int					index, i, tmp, hModel, customShader, referenceShader;
     int					customSkin, referenceSound, gui[MAX_RENDERENTITY_GUI];
 
 	session->readDemo->ReadInt( index );
 	if ( index < 0 ) {
 		common->Error( "ReadRenderEntity: index < 0" );
+	}
+
+	// Entity handles are process-local and can be much larger in the
+	// recording process than in a newly initialized playback world.
+	// Preserve the recorded handle by growing all parallel entity arrays.
+	while ( entityDefs.Num() <= index ) {
+		entityDefs.Append( NULL );
+		entityDefsInView.AddGrow( 0 );
+		entityDefsBoundingSphere.AddGrow( idSphere( vec3_zero ) );
 	}
 
 	session->readDemo->ReadInt( hModel );
