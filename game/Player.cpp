@@ -11541,10 +11541,26 @@ void idPlayer::PerformFrobCheckInternal()
 	idVec3 eyePos = GetEyePosition();
 	float maxFrobDistance = g_Global.m_MaxFrobDistance;
 
+	// When the detached first-person camera is active, frobbing must use the
+	// same origin as the rendered view. Add the camera displacement to the
+	// normal reach so moving the viewpoint backward does not reduce the
+	// player's effective interaction distance. The bias uses the collision-
+	// clipped view origin, so it never exceeds the actual camera displacement.
+	idVec3 frobOrigin = eyePos;
+	float frobDistanceBias = 0.0f;
+	if ( !pm_thirdPerson.GetBool() && !pm_thirdPersonDeath.GetBool() &&
+		( detachedCameraActive || pm_cameraDistance.GetFloat() > 0.0f ||
+		  g_autoAspectRatioCorrection.GetBool() ) && GetRenderView() != NULL )
+	{
+		frobOrigin = GetRenderView()->vieworg;
+		frobDistanceBias = ( frobOrigin - eyePos ).LengthFast();
+		maxFrobDistance += frobDistanceBias;
+	}
+
 	// greebo: Let the currently selected inventory item affect the frob distance (lockpicks, for instance)
 	CInventoryItemPtr curItem = InventoryCursor()->GetCurrentItem();
 
-	idVec3 start = eyePos;
+	idVec3 start = frobOrigin;
 	idVec3 end = start + viewAngles.ToForward() * maxFrobDistance;
 
 	// Do frob trace first, along view axis, record distance traveled
@@ -11555,7 +11571,7 @@ void idPlayer::PerformFrobCheckInternal()
 	trace_t trace;
 	gameLocal.clip.TracePoint(trace, start, end, cm, this);
 	
-	float traceDist = g_Global.m_MaxFrobDistance * trace.fraction;
+	float traceDist = maxFrobDistance * trace.fraction;
 
 	if ( trace.fraction < 1.0f )
 	{
@@ -11613,7 +11629,7 @@ void idPlayer::PerformFrobCheckInternal()
 		// only frob frobable, non-hidden entities within their frobdistance
 		// also, do not frob the ent we are currently holding in our hands
 		if ( ent->m_bFrobable && frobAllowed && lockedItemCheck && bUsedByCheck && !isRopeMaster 
-			 && !ent->IsHidden() && ( traceDist < ent->m_FrobDistance )
+			 && !ent->IsHidden() && ( traceDist < ent->m_FrobDistance + frobDistanceBias )
 			 && ( ent != gameLocal.m_Grabber->GetSelected() ) )
 		{
 			m_FrobTrace = trace;
@@ -11664,11 +11680,11 @@ void idPlayer::PerformFrobCheckInternal()
 
 		// Get the frob distance from the entity candidate
 		float frobDist = ent->m_FrobDistance;
-		idVec3 delta = ent->GetPhysics()->GetOrigin() - eyePos;
+		idVec3 delta = ent->GetPhysics()->GetOrigin() - frobOrigin;
 		
 		float entDistance = delta.LengthFast();
 
-		if (entDistance > frobDist)
+		if (entDistance > frobDist + frobDistanceBias)
 		{
 			continue; // too far
 		}
