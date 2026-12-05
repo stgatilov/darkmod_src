@@ -7597,8 +7597,51 @@ int idGameLocal::DoResponseAction(const CStimPtr& stim, const idClip_EntityList 
 				continue;
 			}
 
+			// Water stims represent a moving stream/splash, not a cloud.
+			// Only allow a response when the current stim position has a
+			// direct path to the receiver. In particular, this prevents a
+			// falling water stim from dousing lights through floors or walls.
+			if ( stim->m_StimTypeId == ST_WATER )
+			{
+				trace_t waterTrace;
+				clip.TracePoint( waterTrace, stimOrigin, entitySpot, MASK_SOLID, originator );
+
+				// A mounted torch can have a collision model of its own.
+				// If that func_static is positioned close to the associated
+				// flame light, treat it as part of the target assembly rather
+				// than as an intervening wall. Do not ignore unrelated statics.
+				if ( waterTrace.fraction < 1.0f &&
+					waterTrace.c.entityNum != ent->entityNumber &&
+					ent->IsType( idLight::Type ) &&
+					waterTrace.c.entityNum >= 0 &&
+					waterTrace.c.entityNum < MAX_GENTITIES )
+				{
+					idEntity* hitEntity = gameLocal.entities[waterTrace.c.entityNum];
+					idLight* targetLight = static_cast<idLight*>(ent);
+
+					const float targetAssemblyRadius = 32.0f;
+					if ( hitEntity && hitEntity->IsType( idStaticEntity::Type ) &&
+						(hitEntity->GetPhysics()->GetOrigin() - targetLight->GetLightOrigin()).LengthSqr() <=
+						targetAssemblyRadius * targetAssemblyRadius )
+					{
+						// Continue just beyond the collision surface, ignoring only
+						// this nearby target assembly entity.
+						idVec3 traceDir = entitySpot - stimOrigin;
+						traceDir.Normalize();
+						idVec3 traceStart = waterTrace.endpos + traceDir * 0.5f;
+						clip.TracePoint( waterTrace, traceStart, entitySpot, MASK_SOLID, hitEntity );
+					}
+				}
+
+				if ( waterTrace.fraction < 1.0f &&
+					waterTrace.c.entityNum != ent->entityNumber )
+				{
+					continue; // solid geometry blocks the water
+				}
+			}
+
 			// grayman #1104 - for a gas stim, see if there's a clear path
-			// between the stim origin and the entity being stimmed
+			// between the stim origin and the entity being stimmed.
 
 			if ( stim->m_StimTypeId == ST_GAS )
 			{
