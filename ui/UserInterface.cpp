@@ -909,7 +909,7 @@ void idUserInterfaceLocal::UpdateSubtitles() {
 
 		// update text
 		if ( idStr::Cmp( GetStateString( textVar ), sub->text.c_str() ) )
-			SetStateString( textVar, sub->text.c_str() );
+			SetStateString( textVar, common->Translate( sub->text.c_str() ) );
 
 		SetStateInt( verbosityVar, int( m.verbosity ) );
 
