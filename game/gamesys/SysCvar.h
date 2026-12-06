@@ -679,7 +679,7 @@ extern idCVar	g_gun_z;
 extern idCVar	g_viewNodalX;
 extern idCVar	g_viewNodalZ;
 extern idCVar	g_fov;
-extern idCVar	g_autoAspectRatioCorrection;
+extern idCVar	g_fovHorizontal;
 extern idCVar	g_testDeath;
 extern idCVar	g_skipViewEffects;
 extern idCVar   g_mpWeaponAngleScale;

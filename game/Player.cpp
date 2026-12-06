@@ -9189,7 +9189,7 @@ void idPlayer::CalculateRenderView( void ) {
 		// is recalculated from firstPersonViewOrigin every frame, the camera still
 		// follows all player translation, including strafing.
 		float requestedDistance = pm_cameraDistance.GetFloat();
-		if ( requestedDistance <= 0.0f && g_autoAspectRatioCorrection.GetBool() ) {
+		if ( requestedDistance <= 0.0f && g_fovHorizontal.GetBool() ) {
 			// 4:3 is the zero-offset reference. At 16:9 the automatic offset is
 			// 19 units. Scale the offset with the horizontal-FOV expansion that
 			// the old virtual-4:3 projection would have introduced:
@@ -11550,7 +11550,7 @@ void idPlayer::PerformFrobCheckInternal()
 	float frobDistanceBias = 0.0f;
 	if ( !pm_thirdPerson.GetBool() && !pm_thirdPersonDeath.GetBool() &&
 		( detachedCameraActive || pm_cameraDistance.GetFloat() > 0.0f ||
-		  g_autoAspectRatioCorrection.GetBool() ) && GetRenderView() != NULL )
+		  g_fovHorizontal.GetBool() ) && GetRenderView() != NULL )
 	{
 		frobOrigin = GetRenderView()->vieworg;
 		frobDistanceBias = ( frobOrigin - eyePos ).LengthFast();

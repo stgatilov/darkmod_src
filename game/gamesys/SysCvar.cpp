@@ -984,7 +984,7 @@ idCVar g_gun_z(						"g_gunZ",					"0",			CVAR_GAME | CVAR_FLOAT, "" );
 idCVar g_viewNodalX(				"g_viewNodalX",				"0",			CVAR_GAME | CVAR_FLOAT, "" );
 idCVar g_viewNodalZ(				"g_viewNodalZ",				"0",			CVAR_GAME | CVAR_FLOAT, "" );
 idCVar g_fov(						"g_fov",					"90",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER | CVAR_NOCHEAT, "Field of View in Degrees of the Camera" );
-idCVar g_autoAspectRatioCorrection(	"g_autoAspectRatioCorrection", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "automatically correct FOV and detached first-person camera distance for the viewport aspect ratio" );
+idCVar g_fovHorizontal(	"g_fovHorizontal", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "automatically correct horizontal FOV" );
 idCVar g_skipViewEffects(			"g_skipViewEffects",		"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "skip damage and other view effects" );
 idCVar g_mpWeaponAngleScale(		"g_mpWeaponAngleScale",		"0",			CVAR_GAME | CVAR_FLOAT, "Control the weapon sway in MP" );
 
