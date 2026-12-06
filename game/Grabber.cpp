@@ -51,6 +51,9 @@ const float MAX_RELEASE_LINVEL =		30.0f;
 const float MAX_RELEASE_ANGVEL =		10.0f;
 // limits how close you can hold an item to the player view point
 const float MIN_HELD_DISTANCE  =		35.0f;
+// Allow a small amount of slack for physics lag while keeping dragged objects
+// within a predictable distance of the player.
+const float MAX_HELD_FROB_DISTANCE_SCALE = 1.2f;
 // granularity of the distance control
 const int	DIST_GRANULARITY	=		12;
 
@@ -583,10 +586,24 @@ if (!cv_drag_new.GetBool()) {
 
 // ===================== End AF Grounding Test ====================
 
+	// The target position is constrained by m_FrobDistance, but the actual
+	// grabbed point can lag behind it when physics is blocked (for example by
+	// gravity, water, or collisions). Do not let that leave an object held at
+	// an effectively unlimited distance from the player.
+	{
+		const float maxHeldDistance = drag->m_FrobDistance * MAX_HELD_FROB_DISTANCE_SCALE;
+		if ( drag->m_FrobDistance > 0.0f &&
+			( m_drag.GetDraggedPosition() - viewPoint ).LengthSqr() > maxHeldDistance * maxHeldDistance )
+		{
+			StopDrag();
+			goto Quit;
+		}
+	}
+
 	m_drag.SetDragPosition( draggedPosition );
 
 	// Test: Drop the object if it is stuck
-	// TODO: Also put absolute distance check and angle offset check in here
+	// TODO: Also put angle offset check in here
 	CheckStuck();
 	if( m_bObjStuck )
 	{
