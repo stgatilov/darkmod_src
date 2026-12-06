@@ -279,6 +279,8 @@ idRenderWorldLocal::idRenderWorldLocal() {
 	lightQuerySystem->Init( this );
 
 	xrayGuiOverlayStage = nullptr;
+	demoHasPortalSkyView = false;
+	pendingPortalSkyDemoViewValid = false;
 }
 
 /*

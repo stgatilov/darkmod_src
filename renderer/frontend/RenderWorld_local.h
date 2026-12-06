@@ -146,6 +146,7 @@ public:
 	virtual const renderLight_t *GetRenderLight( qhandle_t lightHandle ) const override;
 
 	virtual bool			CheckAreaForPortalSky( int areaNum ) override;
+	virtual bool			ViewNeedsPortalSky( bool includeGlobalOrLocal ) override;
 
 	virtual	void			GenerateAllInteractions() override;
 	virtual void			RegenerateWorld() override;
@@ -305,6 +306,8 @@ public:
 	virtual bool			ProcessDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, int *demoTimeOffset ) override;
 
 	void					WriteLoadMap();
+	void					SetPendingPortalSkyDemoView( const renderView_t &view, bool outputColorIsBackground );
+	bool					GetDemoPortalSkyView( renderView_t &view, bool &outputColorIsBackground ) const;
 	void					WriteRenderView( const renderView_t &renderView );
 	void					WriteVisibleDefs( const viewDef_t *viewDef );
 	void					WriteFreeLight( qhandle_t handle );
@@ -313,7 +316,15 @@ public:
 	void					WriteRenderEntity( qhandle_t handle, const renderEntity_t *ent );
 	void					ReadRenderEntity();
 	void					ReadRenderLight();
-	
+
+	// Portal-sky camera data is archived separately because render demos do not
+	// recreate the game-side player or portal-sky entity.
+	renderView_t			demoPortalSkyView;
+	bool					demoHasPortalSkyView = false;
+	bool					demoPortalSkyOutputColorIsBackground = false;
+	renderView_t			pendingPortalSkyDemoView;
+	bool				pendingPortalSkyDemoViewValid = false;
+	bool				pendingPortalSkyOutputColorIsBackground = false;
 
 	//--------------------------
 	// RenderWorld.cpp

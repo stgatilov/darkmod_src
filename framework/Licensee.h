@@ -73,7 +73,9 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 
 // <= Doom v1.1: 1. no DS_VERSION token ( default )
 // Doom v1.2: 2
-#define RENDERDEMO_VERSION				2
+// 3: archived portal-sky camera for renderer-only demo playback
+// 4: portal-sky camera record precedes its corresponding main render view
+#define RENDERDEMO_VERSION				4
 
 // editor info
 #define EDITOR_DEFAULT_PROJECT				"tdm.qe4"

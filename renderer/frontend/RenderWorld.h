@@ -334,6 +334,9 @@ public:
 
 	// returns true if this area model needs portal sky to draw
 	virtual bool			CheckAreaForPortalSky( int areaNum ) = 0;
+	// returns true if any area visible in the current renderer view needs portal sky;
+	// includeGlobalOrLocal preserves the game-side global/local portal-sky fallback.
+	virtual bool			ViewNeedsPortalSky( bool includeGlobalOrLocal ) = 0;
 
 	//-------------- Decals and Overlays  -----------------
 

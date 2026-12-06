@@ -651,3 +651,26 @@ bool idRenderWorldLocal::CheckAreaForPortalSky( int areaNum ) {
 
 	return false;
 }
+
+/*
+=====================
+ViewNeedsPortalSky
+
+Check the areas actually reached by portal flooding for the current view.
+This replaces the player-PVS approximation for renderer subview generation.
+=====================
+*/
+bool idRenderWorldLocal::ViewNeedsPortalSky( bool includeGlobalOrLocal ) {
+	if ( includeGlobalOrLocal )
+		return true;
+
+	for ( int i = 0; i < portalAreas.Num(); i++ ) {
+		if ( portalAreas[i].areaViewCount != tr.viewCount )
+			continue;
+
+		if ( CheckAreaForPortalSky( i ) )
+			return true;
+	}
+
+	return false;
+}

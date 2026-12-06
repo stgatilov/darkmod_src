@@ -501,39 +501,38 @@ R_PortalRender
 void R_PortalRender() {
 	TRACE_CPU_SCOPE( "R_PortalRender" );
 
-	viewDef_t		*parms;
-	parms = (viewDef_t *)R_FrameAlloc( sizeof( *parms ) );
+	viewDef_t *parms = (viewDef_t *)R_FrameAlloc( sizeof( *parms ) );
 	*parms = *tr.viewDef;
-	parms->renderView.viewID = VID_SUBVIEW;
-	parms->unlockedRenderView = nullptr;
 
-	parms->numClipPlanes = 0;
-	parms->superView = tr.viewDef;
-	parms->subviewSurface = nullptr;
-	parms->isPortalSky = true;
-	parms->isMirrorGen = false;
+	idRenderWorldLocal *renderWorld = static_cast<idRenderWorldLocal *>( tr.viewDef->renderWorld );
+	bool outputColorIsBackground = false;
 
-	parms->renderView.viewaxis = parms->renderView.viewaxis * gameLocal.GetLocalPlayer()->playerView.ShakeAxis();
+	if ( session->readDemo ) {
+		// Render demos contain the final portal-sky camera. Do not consult
+		// gameLocal.player or portalSkyEnt: neither exists during demo playback.
+		if ( !renderWorld->GetDemoPortalSkyView( parms->renderView, outputColorIsBackground ) )
+			return;
+	} else {
+		parms->renderView.viewID = VID_SUBVIEW;
+		parms->renderView.viewaxis = parms->renderView.viewaxis * gameLocal.GetLocalPlayer()->playerView.ShakeAxis();
 
-	// grayman #3108 - contributed by neuro & 7318
-	idVec3 diff, currentEyePos, PSOrigin, Zero;
+		// grayman #3108 - contributed by neuro & 7318
+		idVec3 diff, currentEyePos, PSOrigin, Zero;
+		Zero.Zero();
 
-	Zero.Zero();
+		if ( gameLocal.CheckGlobalPortalSky() || gameLocal.GetCurrentPortalSkyType() == PORTALSKY_LOCAL ) {
+			// in a case of a moving portalSky
+			currentEyePos = parms->renderView.vieworg;
 
-	if ( (gameLocal.CheckGlobalPortalSky()) || (gameLocal.GetCurrentPortalSkyType() == PORTALSKY_LOCAL) ) {
-		// in a case of a moving portalSky
+			if ( gameLocal.playerOldEyePos == Zero ) {
+				// Initialize playerOldEyePos. This will only happen in one tick.
+				gameLocal.playerOldEyePos = currentEyePos;
+			}
 
-		currentEyePos = parms->renderView.vieworg;
-
-		if ( gameLocal.playerOldEyePos == Zero ) {
-			// Initialize playerOldEyePos. This will only happen in one tick.
-			gameLocal.playerOldEyePos = currentEyePos;
+			diff = ( currentEyePos - gameLocal.playerOldEyePos ) / gameLocal.portalSkyScale;
+			gameLocal.portalSkyGlobalOrigin += diff; // This is for the global portalSky.
+			// It should keep going even when not active.
 		}
-
-		diff = (currentEyePos - gameLocal.playerOldEyePos) / gameLocal.portalSkyScale;
-		gameLocal.portalSkyGlobalOrigin += diff; // This is for the global portalSky.
-		// It should keep going even when not active.
-	}
 
 		if ( gameLocal.GetCurrentPortalSkyType() == PORTALSKY_STANDARD ) {
 			PSOrigin = gameLocal.portalSkyOrigin;
@@ -551,42 +550,55 @@ void R_PortalRender() {
 		gameLocal.playerOldEyePos = currentEyePos;
 		// end neuro & 7318
 
-		parms->renderView.vieworg = PSOrigin;	// grayman #3108 - contributed by neuro & 7318
+		parms->renderView.vieworg = PSOrigin;
 		parms->renderView.viewaxis = tr.viewDef->renderView.viewaxis * gameLocal.portalSkyEnt.GetEntity()->GetPhysics()->GetAxis();
+		outputColorIsBackground = ( g_enablePortalSky.GetInteger() != 1 );
+	}
 
-		// set up viewport, adjusted for resolution and OpenGL style 0 at the bottom
-		tr.RenderViewToViewport( parms->renderView, parms->viewport );
+	parms->unlockedRenderView = nullptr;
+	parms->numClipPlanes = 0;
+	parms->superView = tr.viewDef;
+	parms->subviewSurface = nullptr;
+	parms->isPortalSky = true;
+	parms->isMirrorGen = false;
 
-		if ( tr.viewDef->isMirrorInverted ) {
-			parms->scissor = tr.viewDef->scissor; // mirror in an area that has sky, limit to mirror rect only
-		} else {
-			parms->scissor.x1 = 0;
-			parms->scissor.y1 = 0;
-			parms->scissor.x2 = parms->viewport.x2 - parms->viewport.x1;
-			parms->scissor.y2 = parms->viewport.y2 - parms->viewport.y1;
-		}
+	// set up viewport, adjusted for resolution and OpenGL style 0 at the bottom
+	tr.RenderViewToViewport( parms->renderView, parms->viewport );
 
-		parms->isSubview = true;
-		parms->initialViewAreaOrigin = parms->renderView.vieworg;
-		parms->floatTime = parms->renderView.time * 0.001f;
+	if ( tr.viewDef->isMirrorInverted ) {
+		parms->scissor = tr.viewDef->scissor; // mirror in an area that has sky, limit to mirror rect only
+	} else {
+		parms->scissor.x1 = 0;
+		parms->scissor.y1 = 0;
+		parms->scissor.x2 = parms->viewport.x2 - parms->viewport.x1;
+		parms->scissor.y2 = parms->viewport.y2 - parms->viewport.y1;
+	}
 
-		tr.frameShaderTime = parms->floatTime;
+	parms->isSubview = true;
+	parms->initialViewAreaOrigin = parms->renderView.vieworg;
+	parms->floatTime = parms->renderView.time * 0.001f;
+	tr.frameShaderTime = parms->floatTime;
 
-		idVec3	cross;
-		cross = parms->renderView.viewaxis[1].Cross( parms->renderView.viewaxis[2] );
-		if ( cross * parms->renderView.viewaxis[0] > 0 ) {
-			parms->isMirrorInverted = false;
-		} else {
-			parms->isMirrorInverted = true;
-		}
+	idVec3 cross = parms->renderView.viewaxis[1].Cross( parms->renderView.viewaxis[2] );
+	if ( cross * parms->renderView.viewaxis[0] > 0 ) {
+		parms->isMirrorInverted = false;
+	} else {
+		parms->isMirrorInverted = true;
+	}
 
-		R_RenderView( *parms );
+	// Save the final camera after all player shake and portal-sky transforms
+	// have been applied. WriteRenderView appends it after the main view command.
+	if ( session->writeDemo && !session->readDemo && tr.viewDef->renderWorld == session->rw ) {
+		renderWorld->SetPendingPortalSkyDemoView( parms->renderView, outputColorIsBackground );
+	}
 
-	if ( g_enablePortalSky.GetInteger() == 1 ) {
+	R_RenderView( *parms );
+
+	if ( !outputColorIsBackground ) {
 		tr.CaptureRenderToImage( *globalImages->currentRenderImage );
 	} else {
-		// stgatilov: in this mode, next view should be rendered on top of skybox
-		// thus don't clear color buffer when rendering the next view
+		// In this mode, next view should be rendered on top of skybox.
+		// Thus don't clear color buffer when rendering the next view.
 		parms->outputColorIsBackground = true;
 	}
 }
@@ -883,6 +895,33 @@ bool R_GenerateSubViews( void ) {
 		return false;
 	}
 
+	// Determine portal-sky visibility before rendering the lightgem or other
+	// subviews. Those views run their own portal flood and overwrite
+	// portalAreas[].areaViewCount, so saving only tr.viewCount is insufficient:
+	// the main view's area marks themselves may already have been replaced.
+	int depth = 0;
+	bool isInsidePortalSky = false;
+	for ( viewDef_s *view = tr.viewDef; view; view = view->superView ) {
+		depth++;
+		if ( view->isPortalSky )
+			isInsidePortalSky = true;
+	}
+
+	idRenderWorldLocal *renderWorld = static_cast<idRenderWorldLocal *>( tr.viewDef->renderWorld );
+	bool needsPortalSky = false;
+	if ( !isInsidePortalSky && tr.viewDef->renderWorld == session->rw ) {
+		if ( session->readDemo ) {
+			renderView_t recordedPortalSkyView;
+			bool recordedOutputColorIsBackground;
+			needsPortalSky = renderWorld->GetDemoPortalSkyView( recordedPortalSkyView, recordedOutputColorIsBackground );
+		} else {
+			const bool globalOrLocalPortalSky = gameLocal.CheckGlobalPortalSky()
+				|| ( gameLocal.GetCurrentPortalSkyType() == PORTALSKY_LOCAL );
+			needsPortalSky = gameLocal.portalSkyEnt.GetEntity()
+				&& ( renderWorld->ViewNeedsPortalSky( globalOrLocalPortalSky ) || g_stopTime.GetBool() );
+		}
+	}
+
 	bool subviews = false;
 
 	extern idCVar cv_lg_interleave;								// FIXME a better way to check for RenderWindow views? (compass, etc)
@@ -891,13 +930,6 @@ bool R_GenerateSubViews( void ) {
 		subviews = true;
 	}
 
-	int depth = 0;
-	bool isInsidePortalSky = false;
-	for ( viewDef_s *view = tr.viewDef; view; view = view->superView ) {
-		depth++;
-		if ( view->isPortalSky )
-			isInsidePortalSky = true;
-	}
 	if ( depth > r_subviewMaxDepth.GetInteger() )
 		return false;
 
@@ -937,15 +969,11 @@ bool R_GenerateSubViews( void ) {
 		}
 	}
 
-	// generate portalsky only in main 3D view (not in compass), and never nest portalsky subviews in each other
-	if ( !isInsidePortalSky && tr.viewDef->renderWorld == gameRenderWorld ) {
-		// Render demos do not run the game-side player/PVS update which normally
-		// maintains portalSkyActive. The portal-sky entity and its render data are
-		// still present, so force the subview while replaying a render demo.
-		if ( gameLocal.portalSkyEnt.GetEntity() && ( gameLocal.IsPortalSkyActive() || g_stopTime.GetBool() || session->readDemo ) && g_enablePortalSky.GetBool() ) {
-			R_PortalRender();
-			subviews = true;
-		}
+	// The decision was made before other subviews could overwrite the main
+	// view's portal-area visibility marks. Render the portal sky last.
+	if ( needsPortalSky && g_enablePortalSky.GetBool() ) {
+		R_PortalRender();
+		subviews = true;
 	}
 
 	return subviews;
