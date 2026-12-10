@@ -11549,8 +11549,7 @@ void idPlayer::PerformFrobCheckInternal()
 	idVec3 frobOrigin = eyePos;
 	float frobDistanceBias = 0.0f;
 	if ( !pm_thirdPerson.GetBool() && !pm_thirdPersonDeath.GetBool() &&
-		( detachedCameraActive || pm_cameraDistance.GetFloat() > 0.0f ||
-		  g_fovHorizontal.GetBool() ) && GetRenderView() != NULL )
+		( detachedCameraActive || pm_cameraDistance.GetFloat() > 0.0f ) && GetRenderView() != NULL )
 	{
 		frobOrigin = GetRenderView()->vieworg;
 		frobDistanceBias = ( frobOrigin - eyePos ).LengthFast();
