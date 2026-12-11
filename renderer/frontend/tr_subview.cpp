@@ -890,10 +890,10 @@ bool R_GenerateSubViews( void ) {
 	if ( tr.viewDef->IsLightGem() )
 		return false;
 
-	// nbohr1more: fix compass render error with Xray
-	if (tr.viewDef->renderWorld->mapName.IsEmpty()) {
-		return false;
-	}
+	// GUI render windows (currently the compass) are standalone scene views.
+	if ( tr.viewDef->IsGuiRenderView() ) {
+ 		return false;
+ 	}
 
 	// Determine portal-sky visibility before rendering the lightgem or other
 	// subviews. Those views run their own portal flood and overwrite
@@ -924,8 +924,8 @@ bool R_GenerateSubViews( void ) {
 
 	bool subviews = false;
 
-	extern idCVar cv_lg_interleave;								// FIXME a better way to check for RenderWindow views? (compass, etc)
-	if ( !tr.viewDef->isSubview && cv_lg_interleave.GetBool() && !tr.viewDef->renderWorld->mapName.IsEmpty() ) {
+	extern idCVar cv_lg_interleave;  // Fixed! Now RenderWindow has it's own viewDef
+	if ( !tr.viewDef->isSubview && cv_lg_interleave.GetBool() && !tr.viewDef->IsGuiRenderView() ) {
 		R_Lightgem_Render();
 		subviews = true;
 	}

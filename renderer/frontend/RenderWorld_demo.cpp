@@ -164,6 +164,8 @@ bool		idRenderWorldLocal::ProcessDemoCommand( idDemoFile *readDemo, renderView_t
 		if ( session->renderdemoVersion < 4 ) {
 			demoHasPortalSkyView = false;
 		}
+		// Render demos record the main world view, not GUI render-window views.
+		renderView->viewType = RVT_WORLD;
 		readDemo->ReadInt( (int&)renderView->viewID );
 		readDemo->ReadInt( renderView->x );
 		readDemo->ReadInt( renderView->y );

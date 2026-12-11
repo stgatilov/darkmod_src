@@ -164,6 +164,7 @@ void idRenderWindow::Draw(int time, float x_, float y_) {
 	// stgatilov: don't clear color buffer, render this on top of previous contents
 	// note that right now only compass is rendered this way
 	refdef.isOverlay = true;
+	refdef.viewType = RVT_GUI;
 
 	refdef.time = time;
 	world->RenderScene(refdef);

@@ -584,6 +584,9 @@ typedef struct viewDef_s {
 	bool				IsLightGem() const {
 		return renderView.viewID < 0;
 	}
+	bool				IsGuiRenderView() const {
+		return renderView.viewType == RVT_GUI;
+	}
 } viewDef_t;
 
 

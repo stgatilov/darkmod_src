@@ -1048,6 +1048,8 @@ void idRestoreGame::ReadRefSound( refSound_t &refSound ) {
 void idRestoreGame::ReadRenderView( renderView_t &view ) {
 	int i;
 
+	// Saved render views are world views; viewType is intentionally not serialized.
+	view.viewType = RVT_WORLD;
 	ReadInt( (int&)view.viewID );
 	ReadInt( view.x );
 	ReadInt( view.y );
