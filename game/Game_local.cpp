@@ -4985,6 +4985,9 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		gui->SetStateString( "tdm_lang", common->GetI18N()->GetCurrentLanguage().c_str() );
 		if (common->GetI18N()->SetLanguage( newLang.c_str() ))
 		{
+			// Reload the cached GUI fonts from the newly selected language font set.
+			uiManager->ReloadFonts();
+
 			// Tels: #3193: Cycle through all active entities and call "onLanguageChanged" on them
 			// some scriptobjects (like for readables) may implement this function to react on language switching
 			for (idEntity* ent = gameLocal.spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next())

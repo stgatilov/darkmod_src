@@ -133,6 +133,7 @@ public:
 	virtual void				Touch( const char *name ) override;
 	virtual void				WritePrecacheCommands( idFile *f ) override;
 	virtual void				SetSize( float width, float height ) override;
+	virtual void				ReloadFonts() override;
 	virtual void				BeginLevelLoad() override;
 	virtual void				EndLevelLoad() override;
 	virtual void				Reload( bool all ) override;

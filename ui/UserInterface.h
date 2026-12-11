@@ -123,6 +123,7 @@ public:
 
 								// Sets the size for 640x480 adjustment.
 	virtual void				SetSize( float width, float height ) = 0;
+	virtual void				ReloadFonts() = 0;
 
 	virtual void				BeginLevelLoad() = 0;
 	virtual void				EndLevelLoad() = 0;

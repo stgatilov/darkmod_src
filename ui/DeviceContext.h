@@ -59,6 +59,8 @@ public:
 
 	int					FindFont( const char *name );
 	void				SetupFonts();
+	void				UnregisterFont( int fontIndex );
+	void				ReloadFonts();						// Re-register cached fonts for the current language.
 
 	idRegion			*GetTextRegion(const char *text, float textScale, idRectangle rectDraw, float xStart, float yStart);
 

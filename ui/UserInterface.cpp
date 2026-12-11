@@ -73,6 +73,10 @@ void idUserInterfaceManagerLocal::SetSize( float width, float height ) {
 	dc.SetSize( width, height );
 }
 
+void idUserInterfaceManagerLocal::ReloadFonts() {
+	dc.ReloadFonts();
+}
+
 void idUserInterfaceManagerLocal::BeginLevelLoad() {
 	int c = guis.Num();
 	for ( int i = 0; i < c; i++ ) {
