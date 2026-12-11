@@ -103,7 +103,14 @@ enum TextureUnits {
 };
 
 void InteractionStage::LoadInteractionShader( GLSLProgram *shader, const idStr &baseName ) {
-	shader->LoadFromFiles( "stages/interaction/" + baseName + ".vs.glsl", "stages/interaction/" + baseName + ".fs.glsl" );
+	idHashMapDict defines;
+	if ( compiledWithParallax ) {
+		defines.Set( "INTERACTION_PARALLAX", "1" );
+	}
+	if ( compiledWithSoftShadows ) {
+		defines.Set( "INTERACTION_SOFT_SHADOWS", "1" );
+	}
+	shader->LoadFromFiles( "stages/interaction/" + baseName + ".vs.glsl", "stages/interaction/" + baseName + ".fs.glsl", defines );
 	Uniforms *uniforms = shader->GetUniformGroup<Uniforms>();
 	uniforms->lightProjectionCubemap.Set( TU_LIGHT_PROJECT_CUBE );
 	uniforms->lightProjectionTexture.Set( TU_LIGHT_PROJECT );
@@ -125,6 +132,8 @@ void InteractionStage::LoadInteractionShader( GLSLProgram *shader, const idStr &
 InteractionStage::InteractionStage() {}
 
 void InteractionStage::Init() {
+	compiledWithParallax = !r_skipParallax.GetBool();
+	compiledWithSoftShadows = r_softShadowsQuality.GetInteger() > 0;
 	ambientInteractionShader = programManager->LoadFromGenerator( "interaction_ambient", 
 		[this](GLSLProgram *shader) { LoadInteractionShader( shader, "interaction.ambient" ); } );
 	stencilInteractionShader = programManager->LoadFromGenerator( "interaction_stencil", 
@@ -134,6 +143,20 @@ void InteractionStage::Init() {
 }
 
 void InteractionStage::Shutdown() {}
+
+// recompile the interaction programs when the settings deciding their optional features change
+void InteractionStage::UpdateShaderVariants() {
+	const bool parallax = !r_skipParallax.GetBool();
+	const bool softShadows = r_softShadowsQuality.GetInteger() > 0;
+	if ( parallax == compiledWithParallax && softShadows == compiledWithSoftShadows ) {
+		return;
+	}
+	compiledWithParallax = parallax;
+	compiledWithSoftShadows = softShadows;
+	programManager->Reload( "interaction_ambient" );
+	programManager->Reload( "interaction_stencil" );
+	programManager->Reload( "interaction_shadowmap" );
+}
 
 bool InteractionStage::ShouldDrawLight( const viewLight_t *vLight ) const {
 	if ( vLight->lightShader->IsFogLight() || vLight->lightShader->IsBlendLight() )
@@ -192,6 +215,7 @@ void InteractionStage::DrawInteractions( const viewDef_t *viewDef, const viewLig
 	FB_ApplyScissor();
 
 	// bind the vertex and fragment program
+	UpdateShaderVariants();
 	ChooseInteractionProgram( vLight, list == DSL_TRANSLUCENT, lightFlags );
 	if ( vLight->lightShader->IsCubicLight() )
 		lightFlags |= SFL_LIGHT_CUBIC;
