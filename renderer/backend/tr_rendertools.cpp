@@ -2661,7 +2661,8 @@ RB_RenderDebugTools
 */
 void RB_RenderDebugTools( drawSurf_t **drawSurfs, int numDrawSurfs ) {
 	// don't do anything if this was a 2D rendering
-	if ( !backEnd.viewDef->viewEntitys ) {
+	// #6238 Disable visualization during the lightgem render
+	if ( !backEnd.viewDef->viewEntitys || backEnd.viewDef->IsLightGem() ) {
 		return;
 	}
 	TRACE_GL_SCOPE( "RenderDebugTools" );
