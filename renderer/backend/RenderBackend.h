@@ -56,6 +56,8 @@ private:
 	int currentLightgemPbo = 0;
 	bool initialized = false;
 
+	// interactionStage.DrawInteractions wrapped in r_showPixelCounts queries
+	void DrawInteractionsCounted( const viewDef_t *viewDef, const viewLight_t *vLight, DrawSurfaceList list, const TiledCustomMipmapStage *stencilShadowMipmaps );
 	void DrawInteractionsWithShadowMapping( const viewDef_t *viewDef, const viewLight_t *vLight );
 	void DrawInteractionsWithStencilShadows( const viewDef_t *viewDef, const viewLight_t *vLight );
 	void DrawShadowsAndInteractions( const viewDef_t *viewDef );

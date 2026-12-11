@@ -767,6 +767,11 @@ typedef struct {
 	int		frontEndMsecLast;		// time in last RE_RenderScene
 } performanceCounters_t;
 
+// r_showPixelCounts: triangles of light-interaction surfaces added to draw lists, counted by the
+// frontend (which may run in parallel jobs): full surface vs. after per-light triangle culling
+extern idCVarBool r_showPixelCounts;
+extern std::atomic<int> tr_lightSurfTrisFull, tr_lightSurfTrisKept;
+
 
 typedef struct {
 	int		current2DMap;

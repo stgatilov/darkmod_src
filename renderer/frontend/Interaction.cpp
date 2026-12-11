@@ -37,6 +37,8 @@ idCVar r_useInteractionTriCulling(
 , -1, 1);
 idCVarInt r_singleShadowEntity( "r_singleShadowEntity", "-1", CVAR_RENDERER, "suppress all but one shadowing entity" );
 
+std::atomic<int> tr_lightSurfTrisFull( 0 ), tr_lightSurfTrisKept( 0 );
+
 void idInteraction::PrepareLightSurf( linkLocation_t link, const srfTriangles_t *tri, const viewEntity_s *space,
 		const idMaterial *material, const idScreenRect &scissor, bool viewInsideShadow, bool blockSelfShadows ) {
 
@@ -1496,6 +1498,11 @@ void idInteraction::AddActiveInteraction( void ) {
 					}
 					// reference the original surface's ambient cache
 					lightTris->ambientCache = tri->ambientCache;
+
+					if ( r_showPixelCounts && !tr.viewDef->IsLightGem() ) {
+						tr_lightSurfTrisFull += tri->numIndexes / 3;
+						tr_lightSurfTrisKept += lightTris->numIndexes / 3;
+					}
 
 					// stgatilov: reuse same cache if same array is referenced
 					if ( lightTris->indexes == tri->indexes && lightTris->numIndexes == tri->numIndexes ) {

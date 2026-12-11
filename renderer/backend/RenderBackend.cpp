@@ -26,12 +26,149 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 RenderBackend renderBackendImpl;
 RenderBackend *renderBackend = &renderBackendImpl;
 
+idCVarBool r_showPixelCounts( "r_showPixelCounts", "0", CVAR_RENDERER,
+	"print per-frame GPU counters of the depth and light interaction stages (lightgem excluded): "
+	"samples passing depth/stencil tests and GPU time; with GL_ARB_pipeline_statistics_query also "
+	"fragment/vertex shader invocations and triangles submitted / entering / leaving clipping; "
+	"plus triangles of lit surfaces before/after the frontend's per-light culling; "
+	"'x' = multiple of the screen's pixel count; results lag a few frames" );
+
 namespace {
 	void CreateLightgemFbo( FrameBuffer *fbo ) {
 		fbo->Init( DARKMOD_LG_RENDER_WIDTH, DARKMOD_LG_RENDER_WIDTH );
 		fbo->AddColorRenderBuffer( 0, GL_RGB8 );
 		fbo->AddDepthStencilRenderBuffer( GL_DEPTH24_STENCIL8 );
 	}
+
+	// GPU query counters for r_showPixelCounts.
+	// Each counted draw gets its own query objects; a frame's results are read back
+	// PC_FRAMES frames later (so the GPU is not stalled) and summed per stage.
+	class PixelCounter {
+	public:
+		enum Stage { DEPTH, LIGHT, NUM_STAGES };
+
+		bool Begin( Stage stage, const viewDef_t *viewDef ) {
+			if ( !r_showPixelCounts || viewDef->IsLightGem() ) {
+				return false;
+			}
+			Frame &f = frames[backEnd.frameCount % PC_FRAMES];
+			if ( f.frameCount != backEnd.frameCount ) {
+				if ( f.frameCount >= 0 ) {
+					Report( f );
+				}
+				f.frameCount = backEnd.frameCount;
+				f.screenPixels = 0;
+				for ( int s = 0; s < NUM_STAGES; s++ ) {
+					f.used[s] = 0;
+				}
+			}
+			const idScreenRect &vp = viewDef->viewport;
+			f.screenPixels = idMath::Imax( f.screenPixels, ( vp.x2 - vp.x1 + 1 ) * ( vp.y2 - vp.y1 + 1 ) );
+
+			Query &q = Get( f, stage );
+			q.stats = GLAD_GL_ARB_pipeline_statistics_query != 0;
+			for ( int k = 0; k < NUM_KINDS; k++ ) {
+				if ( q.stats || !IsStatistic( k ) ) {
+					qglBeginQuery( targets[k], q.ids[k] );
+				}
+			}
+			return true;
+		}
+
+		void End() {
+			const bool stats = GLAD_GL_ARB_pipeline_statistics_query != 0;
+			for ( int k = 0; k < NUM_KINDS; k++ ) {
+				if ( stats || !IsStatistic( k ) ) {
+					qglEndQuery( targets[k] );
+				}
+			}
+		}
+
+		// query objects belong to the GL context: drop them before it goes away
+		void Shutdown() {
+			for ( Frame &f : frames ) {
+				for ( int s = 0; s < NUM_STAGES; s++ ) {
+					for ( Query &q : f.queries[s] ) {
+						qglDeleteQueries( NUM_KINDS, q.ids );
+					}
+					f.queries[s].Clear();
+					f.used[s] = 0;
+				}
+				f.frameCount = -1;
+			}
+		}
+
+	private:
+		static const int PC_FRAMES = 4;
+		// what each query measures; the last three need GL_ARB_pipeline_statistics_query
+		enum Kind { SAMPLES, GPU_TIME, FS_RUNS, VS_RUNS, PRIMS_SUBMITTED, PRIMITIVES, PRIMS_CLIPPED_OUT, NUM_KINDS };
+		static bool IsStatistic( int k ) { return k >= FS_RUNS; }
+		const GLenum targets[NUM_KINDS] = {
+			GL_SAMPLES_PASSED, GL_TIME_ELAPSED, GL_FRAGMENT_SHADER_INVOCATIONS_ARB,
+			GL_VERTEX_SHADER_INVOCATIONS_ARB, GL_PRIMITIVES_SUBMITTED_ARB,
+			GL_CLIPPING_INPUT_PRIMITIVES_ARB, GL_CLIPPING_OUTPUT_PRIMITIVES_ARB
+		};
+		struct Query {
+			GLuint ids[NUM_KINDS] = {};
+			bool stats = false;
+		};
+		struct Frame {
+			int frameCount = -1;
+			int screenPixels = 0;
+			idList<Query> queries[NUM_STAGES];
+			int used[NUM_STAGES] = {};
+		};
+		Frame frames[PC_FRAMES];
+
+		Query &Get( Frame &f, Stage stage ) {
+			idList<Query> &list = f.queries[stage];
+			if ( f.used[stage] == list.Num() ) {
+				Query q;
+				qglGenQueries( NUM_KINDS, q.ids );
+				list.Append( q );
+			}
+			return list[f.used[stage]++];
+		}
+
+		void Report( const Frame &f ) {
+			uint64 sum[NUM_STAGES][NUM_KINDS] = {};
+			bool stats = true;
+			for ( int s = 0; s < NUM_STAGES; s++ ) {
+				for ( int i = 0; i < f.used[s]; i++ ) {
+					const Query &q = f.queries[s][i];
+					stats &= q.stats;
+					for ( int k = 0; k < NUM_KINDS; k++ ) {
+						if ( q.stats || !IsStatistic( k ) ) {
+							GLuint64 v = 0;
+							qglGetQueryObjectui64v( q.ids[k], GL_QUERY_RESULT, &v );
+							sum[s][k] += v;
+						}
+					}
+				}
+			}
+			const double px = idMath::Imax( f.screenPixels, 1 );
+			idStr line = va( "pixels frame %d (%d px):", f.frameCount, f.screenPixels );
+			const char *names[NUM_STAGES] = { "depth", "light" };
+			for ( int s = 0; s < NUM_STAGES; s++ ) {
+				const uint64 *c = sum[s];
+				line += va( " %s %.2fM %.2fx %.2fms", names[s], c[SAMPLES] / 1e6, c[SAMPLES] / px, c[GPU_TIME] / 1e6 );
+				if ( stats ) {
+					line += va( " (fs %.2fM %.2fx, vs %.2fM, tris sent %.3fM clip in %.3fM out %.3fM, %.2f ns/fs)",
+						c[FS_RUNS] / 1e6, c[FS_RUNS] / px, c[VS_RUNS] / 1e6,
+						c[PRIMS_SUBMITTED] / 1e6, c[PRIMITIVES] / 1e6, c[PRIMS_CLIPPED_OUT] / 1e6,
+						c[FS_RUNS] ? double( c[GPU_TIME] ) / c[FS_RUNS] : 0.0 );
+				}
+				line += s + 1 < NUM_STAGES ? "," : "";
+			}
+			line += va( " [%d light draws]", f.used[LIGHT] );
+			// frontend per-light triangle culling, summed since the previous report (~1 frame; frontend runs a frame ahead)
+			const int full = tr_lightSurfTrisFull.exchange( 0 ), kept = tr_lightSurfTrisKept.exchange( 0 );
+			line += va( " | cpu light tris %.3fM -> %.3fM (%.0f%% culled)",
+				full / 1e6, kept / 1e6, full ? 100.0 * ( full - kept ) / full : 0.0 );
+			common->Printf( "%s\n", line.c_str() );
+		}
+	};
+	PixelCounter pixelCounter;
 }
 
 RenderBackend::RenderBackend() {}
@@ -61,7 +198,8 @@ void RenderBackend::Shutdown() {
 	if (!initialized)
 		return;
 	qglDeleteBuffers( 3, lightgemPbos );
-	
+	pixelCounter.Shutdown();
+
 	tonemapStage.Shutdown();
 	frobOutlineStage.Shutdown();
 	lightPassesStage.Shutdown();
@@ -107,7 +245,11 @@ void RenderBackend::DrawView( const viewDef_t *viewDef, bool colorIsBackground )
 	// if we are just doing 2D rendering, no need to fill the depth buffer
 	if ( viewDef->viewEntitys ) {
 		// fill the depth buffer and clear color buffer to black except on subviews
+		const bool countDepth = pixelCounter.Begin( PixelCounter::DEPTH, viewDef );
 		depthStage.DrawDepth( viewDef, drawSurfs, numDrawSurfs );
+		if ( countDepth ) {
+			pixelCounter.End();
+		}
 		if( ambientOcclusion->ShouldEnableForCurrentView() ) {
 			ambientOcclusion->ComputeSSAOFromDepth();
 		}
@@ -193,6 +335,14 @@ void RenderBackend::DrawLightgem( const viewDef_t *viewDef, byte *lightgemData )
 
 void RenderBackend::EndFrame() {}
 
+void RenderBackend::DrawInteractionsCounted( const viewDef_t *viewDef, const viewLight_t *vLight, DrawSurfaceList list, const TiledCustomMipmapStage *stencilShadowMipmaps ) {
+	const bool counted = pixelCounter.Begin( PixelCounter::LIGHT, viewDef );
+	interactionStage.DrawInteractions( viewDef, vLight, list, stencilShadowMipmaps );
+	if ( counted ) {
+		pixelCounter.End();
+	}
+}
+
 void RenderBackend::DrawInteractionsWithShadowMapping( const viewDef_t *viewDef, const viewLight_t *vLight ) {
 	TRACE_GL_SCOPE( "DrawLight_ShadowMap" );
 
@@ -204,7 +354,7 @@ void RenderBackend::DrawInteractionsWithShadowMapping( const viewDef_t *viewDef,
 		mask.local = false;
 		shadowMapStage.DrawShadowMapSingleLight( viewDef, vLight, mask );
 
-		interactionStage.DrawInteractions( viewDef, vLight, DSL_LOCAL, nullptr );
+		DrawInteractionsCounted( viewDef, vLight, DSL_LOCAL, nullptr );
 
 		mask.clear = false;
 		mask.global = false;
@@ -212,12 +362,12 @@ void RenderBackend::DrawInteractionsWithShadowMapping( const viewDef_t *viewDef,
 		shadowMapStage.DrawShadowMapSingleLight( viewDef, vLight, mask );
 
 	} else {
-		interactionStage.DrawInteractions( viewDef, vLight, DSL_LOCAL, nullptr );
+		DrawInteractionsCounted( viewDef, vLight, DSL_LOCAL, nullptr );
 	}
 
-	interactionStage.DrawInteractions( viewDef, vLight, DSL_GLOBAL, nullptr );
+	DrawInteractionsCounted( viewDef, vLight, DSL_GLOBAL, nullptr );
 
-	interactionStage.DrawInteractions( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
+	DrawInteractionsCounted( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
 
 	GLSLProgram::Deactivate();
 }
@@ -254,7 +404,7 @@ void RenderBackend::DrawInteractionsWithStencilShadows( const viewDef_t *viewDef
 	if ( useShadowFbo ) {
 		frameBuffers->LeaveShadowStencil();
 	}
-	interactionStage.DrawInteractions( viewDef, vLight, DSL_LOCAL, nullptr );
+	DrawInteractionsCounted( viewDef, vLight, DSL_LOCAL, nullptr );
 
 	if ( useShadowFbo ) {
 		frameBuffers->EnterShadowStencil();
@@ -276,10 +426,10 @@ void RenderBackend::DrawInteractionsWithStencilShadows( const viewDef_t *viewDef
 		frameBuffers->LeaveShadowStencil();
 	}
 
-	interactionStage.DrawInteractions( viewDef, vLight, DSL_GLOBAL, &stencilShadowStage.stencilShadowMipmap );
+	DrawInteractionsCounted( viewDef, vLight, DSL_GLOBAL, &stencilShadowStage.stencilShadowMipmap );
 
 	qglStencilFunc( GL_ALWAYS, 128, 255 );
-	interactionStage.DrawInteractions( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
+	DrawInteractionsCounted( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
 
 	GLSLProgram::Deactivate();
 }
@@ -303,10 +453,10 @@ void RenderBackend::DrawShadowsAndInteractions( const viewDef_t *viewDef ) {
 					continue;
 
 				if ( pass == 0 ) {
-					interactionStage.DrawInteractions( viewDef, vLight, DSL_LOCAL, nullptr );
+					DrawInteractionsCounted( viewDef, vLight, DSL_LOCAL, nullptr );
 				} else {
-					interactionStage.DrawInteractions( viewDef, vLight, DSL_GLOBAL, nullptr );
-					interactionStage.DrawInteractions( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
+					DrawInteractionsCounted( viewDef, vLight, DSL_GLOBAL, nullptr );
+					DrawInteractionsCounted( viewDef, vLight, DSL_TRANSLUCENT, nullptr );
 				}
 			}
 		}
