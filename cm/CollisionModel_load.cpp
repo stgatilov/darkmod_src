@@ -3253,6 +3253,14 @@ idCollisionModelManagerLocal::AddModel
 ================
 */
 cmHandle_t idCollisionModelManagerLocal::AddModel( cm_model_t *model ) {
+	// A model table is required before a model can be registered. FreeMap()
+	// leaves the manager without one, but model-loading call paths may still
+	// be reached while the game is at the console.
+	if ( !models || maxModels <= 0 ) {
+		common->Warning( "AddModel: collision model manager is not initialized" );
+		delete model;
+		return -1;
+	}
 	if ( numModels >= MAX_SUBMODELS ) {
 		common->Warning( "AddModel: no free slots" );
 		// since we don't get ownership over model as usual, delete it right now
@@ -3621,6 +3629,13 @@ idCollisionModelManagerLocal::LoadModel
 */
 cmHandle_t idCollisionModelManagerLocal::LoadModel( const char *modelName, const bool precache, const idDeclSkin* skin ) // skin added #4232 SteveL
 {
+	// A map-less collision manager has no model table or initialized model
+	// hash. Do not attempt to load standalone models after FreeMap().
+	if ( !models || maxModels <= 0 ) {
+		common->DPrintf( "idCollisionModelManagerLocal::LoadModel: no collision map is loaded; ignoring '%s'\n", modelName );
+		return -1;
+	}
+
 	idStr skinnedName = GetSkinnedName( modelName, skin);
 	TRACE_CPU_SCOPE_STR("Load:CM", skinnedName)
 	int handle;
