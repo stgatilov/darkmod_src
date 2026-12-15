@@ -73,6 +73,7 @@ END_CLASS
 
 CFrobDoor::CFrobDoor()
 {
+	m_FrobbedUpdateInProgress = false; // Prevent recursive frob-peer/handle propagation.
 	DM_LOG(LC_FUNCTION, LT_DEBUG)LOGSTRING("this: %08lX [%s]\r", this, __FUNCTION__);
 	m_FrobActionScript = "frob_door";
 	m_DoubleDoor = NULL;
@@ -969,6 +970,16 @@ void CFrobDoor::ClosePortal()
 
 void CFrobDoor::SetFrobbed(const bool val)
 {
+	// A handle is a frob peer of its door and also forwards SetFrobbed to
+	// its frob master. Without a door-level guard, each handle can re-enter
+	// this method and recursively visit all the other handles.
+	if (m_FrobbedUpdateInProgress)
+	{
+		return;
+	}
+
+	m_FrobbedUpdateInProgress = true;
+
 	DM_LOG(LC_FROBBING, LT_DEBUG)LOGSTRING("door_body [%s] %08lX is frobbed\r", name.c_str(), this);
 
 	// First invoke the base class, then check for a doorhandle
@@ -983,6 +994,8 @@ void CFrobDoor::SetFrobbed(const bool val)
 	}
 
 	m_Lock->OnFrobbedStatusChange(val);
+
+	m_FrobbedUpdateInProgress = false;
 }
 
 bool CFrobDoor::IsFrobbed() const

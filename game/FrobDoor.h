@@ -307,6 +307,10 @@ protected:
 	 */
 	idList< idEntityPtr<CFrobDoorHandle> >	m_Doorhandles;
 
+	// True while SetFrobbed is propagating through this door and its handles.
+	// This is transient recursion state and is deliberately not save-game data.
+	bool							m_FrobbedUpdateInProgress;
+
 	// The last time we issues an "Update handle" call
 	int							m_LastHandleUpdateTime;
 
