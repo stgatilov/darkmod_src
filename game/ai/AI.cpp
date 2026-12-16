@@ -6967,6 +6967,37 @@ const idDeclParticle *idAI::SpawnParticlesOnJoint( particleEmitter_t &pe, const 
 	return pe.particle;
 }
 
+// Determine whether an AI event was caused by the player. The immediate
+// source can be a projectile result (gas, holy water, etc.), so preserve and
+// consult the original actor that set that source in motion.
+static bool IsPlayerResponsibleForAIEvent( idEntity *inflictor, idEntity *attacker )
+{
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( !player )
+	{
+		return false;
+	}
+
+	if ( inflictor == player || attacker == player )
+	{
+		return true;
+	}
+
+	if ( inflictor && inflictor != gameLocal.world &&
+		inflictor->m_SetInMotionByActor.GetEntity() == player )
+	{
+		return true;
+	}
+
+	if ( attacker && attacker != gameLocal.world &&
+		attacker->m_SetInMotionByActor.GetEntity() == player )
+	{
+		return true;
+	}
+
+	return false;
+}
+
 /*
 =====================
 idAI::Killed
@@ -7087,32 +7118,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	// drop items
 	DropOnRagdoll();
 
-	if ( attacker && (attacker == gameLocal.GetLocalPlayer()) && inflictor )
-	{
-		bPlayerResponsible = true;
-	}
-	else if ( attacker && attacker->m_SetInMotionByActor.GetEntity() )
-	{
-		bPlayerResponsible = ( ( attacker != gameLocal.world ) &&
-			( attacker->m_SetInMotionByActor.GetEntity() == gameLocal.GetLocalPlayer() ) );
-	}
-
-	// grayman #2908 - we need to know if the AI stepped on a player-tossed mine.
-	// So that we don't interfere with existing situations, check specifically
-	// for the mine. The previous two checked to determine player responsibility
-	// say the player is NOT responsible, when the inflictor is a mine.
-
-	if ( !bPlayerResponsible )
-	{
-		if ( inflictor && inflictor->IsType(idProjectile::Type) )
-		{
-			idProjectile* proj = static_cast<idProjectile*>(inflictor);
-			if ( proj->IsMine() )
-			{
-				bPlayerResponsible = ( inflictor->m_SetInMotionByActor.GetEntity() == gameLocal.GetLocalPlayer() );
-			}
-		}
-	}
+	bPlayerResponsible = IsPlayerResponsibleForAIEvent( inflictor, attacker );
 
 	GetMemory().playerResponsible = bPlayerResponsible; // grayman #3679
 	
@@ -12182,8 +12188,9 @@ void idAI::Knockout( idEntity* inflictor )
 	mind->ClearStates();
 	mind->PushState(STATE_KNOCKED_OUT);
 
-	// Update TDM objective system
-	bool bPlayerResponsible = ( ( inflictor != NULL ) && ( inflictor == gameLocal.GetLocalPlayer() ) );
+	// Update TDM objective system. Use the same attribution rules as deaths,
+	// including projectile-result entities and player-caused indirect events.
+	bool bPlayerResponsible = IsPlayerResponsibleForAIEvent( inflictor, NULL );
 	gameLocal.m_MissionData->MissionEvent(COMP_KO, this, inflictor, bPlayerResponsible);
 
 	// Mark the body as last moved by the player
@@ -12615,21 +12622,36 @@ bool idAI::MouthIsUnderwater( void )
 
 void idAI::UpdateAir()
 {
-	// Are we able to drown at all? Has the time for next air check already come?
-	if (!m_bCanDrown || gameLocal.time < m_AirCheckTimer)
+	if (!m_bCanDrown)
 	{
 		return;
 	}
 
-	if (MouthIsUnderwater())
+	// Sample responsibility every AI think, not just on the interleaved
+	// air-check tick. The AF can come to rest between air checks, which
+	// clears m_SetInMotionByActor.
+	const bool mouthUnderwater = MouthIsUnderwater();
+	if (mouthUnderwater)
 	{
-		// grayman #3774 - keep track of responsibility for being underwater
-		// and potentially running out of air and dying
 		if (m_DroppedInLiquidByActor.GetEntity() == NULL)
 		{
 			m_DroppedInLiquidByActor = m_SetInMotionByActor.GetEntity();
 		}
+	}
+	else if (m_AirTics >= m_AirTicksMax)
+	{
+		// A fully recovered AI has finished its previous drowning episode.
+		m_DroppedInLiquidByActor = NULL;
+	}
 
+	// Air depletion/recovery remains interleaved as before.
+	if (gameLocal.time < m_AirCheckTimer)
+	{
+		return;
+	}
+
+	if (mouthUnderwater)
+	{
 		// don't let KO'd AI hold their breath
 		if (AI_KNOCKEDOUT)
 		{

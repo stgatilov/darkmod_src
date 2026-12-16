@@ -20,6 +20,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 
 #include "../Game_local.h"
 #include "../Grabber.h"
+#include "../ai/AI.h"
 
 CLASS_DECLARATION( idPhysics_Base, idPhysics_AF )
 END_CLASS
@@ -6294,6 +6295,20 @@ void idPhysics_AF::Rest( void ) {
 	}
 
 	self->BecomeInactive( TH_PHYSICS );
+
+	// Preserve the actor responsible for putting an AI underwater before
+	// clearing the transient physics attribution. Shallow-water AFs can
+	// settle before the next interleaved AI air check.
+	if (self->IsType(idAI::Type))
+	{
+		idAI *ai = static_cast<idAI *>(self);
+		if (ai->MouthIsUnderwater() &&
+			ai->m_DroppedInLiquidByActor.GetEntity() == NULL)
+		{
+			ai->m_DroppedInLiquidByActor = ai->m_SetInMotionByActor.GetEntity();
+		}
+	}
+
 	self->m_SetInMotionByActor = NULL;
 	//self->m_droppedByAI = false; // grayman #1330 // grayman #3075 - keep the designation for use while resting
 	

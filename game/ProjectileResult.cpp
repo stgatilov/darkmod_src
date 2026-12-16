@@ -129,11 +129,16 @@ void CProjectileResult::Init
 	idEntity* ent = m_ProjData.Owner.GetEntity();
 	if ( ent && ent->IsType(idActor::Type) )
 	{
-		m_MovedByActor = static_cast<idActor*>(ent);
+		idActor *responsibleActor = static_cast<idActor*>(ent);
+		m_MovedByActor = responsibleActor;
+		// Keep the original projectile owner available to AI event
+		// attribution after the projectile has spawned this result entity.
+		m_SetInMotionByActor = responsibleActor;
 	}
 	else
 	{
 		m_MovedByActor = NULL;
+		m_SetInMotionByActor = NULL;
 	}
 
 	// calculate and store the (max) angle of incidence
