@@ -625,7 +625,7 @@ idPlayer::idPlayer() :
 	gibsLaunched			= false;
 	gibsDir					= vec3_zero;
 
-	zoomFov.Init( 0, 0, 0, 0 );
+	zoomFov.Init( 0, 0, 1.0f, 1.0f );
 	centerView.Init( 0, 0, 0, 0 );
 	fxFov					= false;
 
@@ -863,7 +863,7 @@ void idPlayer::Init( void ) {
 	landTime				= 0;
 	lastFootstepPlaytime	= -1;
 	isPushing				= false;
-	zoomFov.Init( 0, 0, 0, 0 );
+	zoomFov.Init( 0, 0, 1.0f, 1.0f );
 
 	centerView.Init( 0, 0, 0, 0 );
 	fxFov					= false;
@@ -1237,8 +1237,8 @@ void idPlayer::Spawn( void )
 	// greebo: Set the player variable on the grabber
 	gameLocal.m_Grabber->SetPlayer(this);
 
-	// greebo: Initialise the default fov.
-	zoomFov.Init(gameLocal.time, 0, g_fov.GetFloat(), g_fov.GetFloat());
+	// Gameplay zoom is stored as a multiplier of the current player FOV.
+	// A value of 1.0 means no zoom; the player's g_fov remains authoritative.
 
 
 	// Post an event to read the LG modifier from the worldspawn entity
@@ -2623,7 +2623,6 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	zoomFov.SetStartValue( set );
 	savefile->ReadFloat( set );
 	zoomFov.SetEndValue( set );
-
 	savefile->ReadFloat( set );
 	centerView.SetStartTime( set );
 	savefile->ReadFloat( set );
@@ -7908,15 +7907,6 @@ void idPlayer::Think( void )
 		centerView.Init( gameLocal.time, 200, viewAngles.pitch, 0 );
 	}
 
-	// zooming (greebo: Disabled this due to interference with the spyglass, isn't needed anymore)
-	/*if ( ( usercmd.buttons ^ oldCmd.buttons ) & BUTTON_ZOOM ) {
-		if ( ( usercmd.buttons & BUTTON_ZOOM ) && weapon.GetEntity() ) {
-			zoomFov.Init( gameLocal.time, 200.0f, CalcFov( false ), weapon.GetEntity()->GetZoomFov() );
-		} else {
-			zoomFov.Init( gameLocal.time, 200.0f, zoomFov.GetCurrentValue( gameLocal.time ), DefaultFov() );
-		}
-	}*/
-
 	// if we have an active gui, we will unrotate the view angles as
 	// we turn the mouse movements into gui events
 	idUserInterface *gui = ActiveGui();
@@ -8685,24 +8675,15 @@ float idPlayer::CalcFov( bool honorZoom ) {
 	}
 
 	// prevent FOV from zooming if the player is holding an object
-	if( gameLocal.m_Grabber->GetSelected() ) {
+	if ( gameLocal.m_Grabber->GetSelected() ) {
 		return defaultFov;
 	}
 
-	// Check if a transition is still ongoing
-	bool zoomDone = zoomFov.IsDone(gameLocal.time);
-	float curZoomFov = zoomFov.GetCurrentValue(gameLocal.time);
-
-	// Take the interpolation value, if the zoom is enabled, take the default otherwise
-	fov = (zoomFov.Enabled()) ? curZoomFov : defaultFov;
-
-	// Check if we need the zoom interpolation anymore
-	if (zoomFov.Enabled() && zoomDone && curZoomFov == defaultFov)
-	{
-		// Zoom is done and is equal to default fov, so we no longer need it
-		zoomFov.SetEnabled(false);
-		fov = DefaultFov();
-	}
+	// Gameplay zoom is independent of the player's configured FOV.
+	// Interpolating a multiplier prevents a saved absolute FOV from overriding
+	// g_fov after loading, and lets FOV changes take effect while zoomed.
+	const float zoomFactor = zoomFov.GetCurrentValue( gameLocal.time );
+	fov = defaultFov * zoomFactor;
 
 	// bound normal viewsize
 	if ( fov < 1 ) {
@@ -11408,20 +11389,25 @@ void idPlayer::Event_WasDamaged( void )
 
 void idPlayer::Event_StartZoom(float duration, float startFOV, float endFOV)
 {
-	// greebo: Start the new transition from startFOV >> endFOV, this enables the idInterpolate
-	zoomFov.Init(gameLocal.time, duration, startFOV, endFOV);
+	// #6594 this will be deprecated in favor of a better design
+	// Keep the script-facing API in absolute FOV degrees, but store the
+	// transition as a multiplier relative to the player's current base FOV.
+	const float baseFov = DefaultFov();
+	if ( baseFov <= 0.0f ) {
+		return;
+	}
+	zoomFov.Init( gameLocal.time, duration, startFOV / baseFov, endFOV / baseFov );
 }
 
 void idPlayer::Event_EndZoom(float duration)
 {
-	// greebo: Make a transition from the current FOV back to the default FOV, this enables the idInterpolate
-	zoomFov.Init(gameLocal.time, duration, zoomFov.GetCurrentValue(gameLocal.time), DefaultFov());
+	// A multiplier of 1.0 always means the current player-configured FOV.
+	zoomFov.Init( gameLocal.time, duration, zoomFov.GetCurrentValue( gameLocal.time ), 1.0f );
 }
 
 void idPlayer::Event_ResetZoom()
 {
-	// Reset the FOV to the default values, this enables the idInterpolate
-	zoomFov.Init(gameLocal.time, 0, DefaultFov(), DefaultFov());
+	zoomFov.Init( gameLocal.time, 0, 1.0f, 1.0f );
 }
 
 void idPlayer::Event_GetFov()
