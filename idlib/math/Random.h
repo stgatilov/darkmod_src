@@ -39,7 +39,7 @@ public:
 	static const int	MAX_RAND = 0x7fff;
 
 private:
-	int					seed;
+	unsigned int					seed;
 };
 
 ID_INLINE idRandom::idRandom( int seed ) {
@@ -60,12 +60,13 @@ ID_INLINE int idRandom::RandomInt( void ) {
 	//the high bits are NEVER used, so this is basically LCG with modulus 2^15
 	//read also: https://en.wikipedia.org/wiki/Linear_congruential_generator#Advantages_and_disadvantages
 	//"The low-order bits of LCGs when m is a power of 2 should never be relied on for any degree of randomness whatsoever."
-	seed = 69069 * seed + 1;
-	return ( seed & idRandom::MAX_RAND );
+	seed = 69069u * seed + 1u;
+    return ( seed & idRandom::MAX_RAND );
 #else
 	//stgatilov: recommended by C standard as "rand" implementation
-	seed = seed * 1103515245 + 12345;
-	return (unsigned(seed) >> 16) & idRandom::MAX_RAND;
+	// Unsigned arithmetic wraps modulo 2^32.
+    seed = seed * 1103515245u + 12345u;
+    return ( seed >> 16 ) & idRandom::MAX_RAND;
 #endif
 }
 
