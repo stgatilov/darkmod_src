@@ -20,6 +20,7 @@ out vec4 FragColor;
 #pragma tdm_include "tdm_utils.glsl"
 #pragma tdm_include "stages/interaction/interaction.common.fs.glsl"
 #pragma tdm_include "tdm_shadowstencilsoft.glsl"
+#pragma tdm_define "INTERACTION_SOFT_SHADOWS"	// set by the engine when r_softShadowsQuality > 0
 
 uniform usampler2D u_stencilTexture;
 uniform sampler2D u_depthTexture;
@@ -36,6 +37,7 @@ void main() {
 	vec3 objectToLight = var_TangentBitangentNormalMatrix * var_LightDirLocal;
 	vec3 objectNormal = var_TangentBitangentNormalMatrix[2];
 
+#ifdef INTERACTION_SOFT_SHADOWS
 	if (checkFlag(u_flags, SFL_INTERACTION_SHADOWS) && u_softShadowsQuality > 0) {
 		FragColor.rgb *= computeStencilSoftShadow(
 			u_stencilTexture, u_depthTexture,
@@ -45,5 +47,6 @@ void main() {
 			u_stencilMipmapsTexture, u_stencilMipmapsLevel, u_stencilMipmapsScissor
 		);
 	}
+#endif
 	FragColor.a = 1.0;
 }

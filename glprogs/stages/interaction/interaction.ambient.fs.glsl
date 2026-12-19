@@ -20,6 +20,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #pragma tdm_include "tdm_compression.glsl"
 #pragma tdm_include "tdm_parallax.glsl"
 #pragma tdm_include "tdm_constants_shared.glsl"
+#pragma tdm_define "INTERACTION_PARALLAX"	// set by the engine unless r_skipParallax 1; unused code costs registers
 
 in vec2 var_TexNormal;
 in vec2 var_TexParallax;
@@ -69,6 +70,7 @@ uniform float u_parallaxGrazingAngle;
 void main() {
 	vec4 diffuseTexColor, specularTexColor, normalTexColor;
 
+#ifdef INTERACTION_PARALLAX
 	if (checkFlag(u_flags, SFL_SURFACE_HAS_PARALLAX_TEXTURE)) {
 		vec3 offset = computeParallaxOffset(
 			u_parallaxTexture, u_parallaxHeightScale,
@@ -86,7 +88,9 @@ void main() {
 		diffuseTexColor = textureGrad(u_diffuseTexture, texDiffuse, dFdx(var_TexDiffuse), dFdy(var_TexDiffuse));
 		specularTexColor = textureGrad(u_specularTexture, texSpecular, dFdx(var_TexSpecular), dFdy(var_TexSpecular));
 	}
-	else {
+	else
+#endif
+	{
 		normalTexColor = texture(u_normalTexture, var_TexNormal);
 		diffuseTexColor = texture(u_diffuseTexture, var_TexDiffuse);
 		specularTexColor = texture(u_specularTexture, var_TexSpecular);

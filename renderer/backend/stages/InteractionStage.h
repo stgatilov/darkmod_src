@@ -50,6 +50,12 @@ private:
 	const viewDef_t *viewDef = nullptr;
 	const viewLight_t *vLight = nullptr;
 
+	// optional shader features the interaction programs were compiled with;
+	// code that never runs still costs (register pressure), so it is left out when disabled
+	bool compiledWithParallax = false;
+	bool compiledWithSoftShadows = false;
+	void UpdateShaderVariants();
+
 	void LoadInteractionShader(GLSLProgram *shader, const idStr &baseName);
 	void BindShadowTexture( const TiledCustomMipmapStage *stencilShadowMipmaps );
 	void ChooseInteractionProgram( const viewLight_t *vLight, bool translucent, int &lightFlags );

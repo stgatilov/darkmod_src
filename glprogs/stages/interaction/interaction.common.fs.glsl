@@ -21,6 +21,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #pragma tdm_include "tdm_compression.glsl"
 #pragma tdm_include "tdm_parallax.glsl"
 #pragma tdm_include "tdm_constants_shared.glsl"
+#pragma tdm_define "INTERACTION_PARALLAX"	// set by the engine unless r_skipParallax 1; unused code costs registers
 
 in vec2 var_TexNormal;
 in vec2 var_TexParallax;
@@ -72,6 +73,7 @@ vec3 computeInteraction(out InteractionGeometry props, out vec3 worldParallax) {
 	float parallaxSelfShadow = 1.0;
 	worldParallax = vec3(0, 0, 0);
 
+#ifdef INTERACTION_PARALLAX
 	if (checkFlag(u_flags, SFL_SURFACE_HAS_PARALLAX_TEXTURE)) {
 		vec3 offset = computeParallaxOffset(
 			u_parallaxTexture, u_parallaxHeightScale,
@@ -103,7 +105,9 @@ vec3 computeInteraction(out InteractionGeometry props, out vec3 worldParallax) {
 			u_parallaxIterations.z, u_parallaxShadowSoftness
 		);
 	}
-	else {
+	else
+#endif
+	{
 		diffuseTexColor = texture(u_diffuseTexture, var_TexDiffuse);
 		specularTexColor = texture(u_specularTexture, var_TexSpecular);
 		normalTexColor = texture(u_normalTexture, var_TexNormal);
