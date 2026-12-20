@@ -8735,7 +8735,15 @@ bool idAI::TestMelee( void ) const {
 	const idVec3& enemyOrg = enemyEnt->GetPhysics()->GetOrigin();
 	const idBounds& enemyBounds = enemyEnt->GetPhysics()->GetBounds();
 
-	idVec3 dir = enemyOrg - org;
+	// Account for horizontal player lean when checking melee reach.
+	idVec3 meleeEnemyOrg = enemyOrg;
+	if ( enemyEnt->IsType( idPlayer::Type ) ) {
+		idVec3 leanOffset = enemyEnt->GetEyePosition() - enemyOrg;
+		leanOffset.z = 0.0f;
+		meleeEnemyOrg += leanOffset;
+	}
+
+	idVec3 dir = meleeEnemyOrg - org;
 	dir.z = 0;
 	float dist = dir.LengthFast();
 
@@ -8792,6 +8800,14 @@ bool idAI::TestMeleeFuture( void ) const {
 	const idBounds& enemyBounds = enemyEnt->GetPhysics()->GetBounds();
 	idVec3 enemyVel = enemyEnt->GetPhysics()->GetLinearVelocity();
 
+	// Account for horizontal player lean when checking predicted melee reach.
+	idVec3 leanOffset( vec3_origin );
+	if ( enemyEnt->IsType( idPlayer::Type ) ) {
+		leanOffset = enemyEnt->GetEyePosition() - enemyOrg;
+		leanOffset.z = 0.0f;
+	}
+	idVec3 meleeEnemyOrg = enemyOrg + leanOffset;
+
 	// update prediction
 	float dt = m_MeleePredictedAttTime;
 	idVec3 ds = dt * vel;
@@ -8800,10 +8816,11 @@ bool idAI::TestMeleeFuture( void ) const {
 
 	idVec3 dsEnemy = dt * enemyVel;
 	enemyOrg += dsEnemy;
+	meleeEnemyOrg += dsEnemy;
 	//enemyBounds = enemyBounds.TranslateSelf( dsEnemy );
 
 	// rest is the same as TestMelee
-	idVec3 dir = enemyOrg - org;
+	idVec3 dir = meleeEnemyOrg - org;
 	dir.z = 0;
 	float dist = dir.LengthFast();
 
