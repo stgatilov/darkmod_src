@@ -804,6 +804,8 @@ idAFEntity_Base::idAFEntity_Base( void )
 	combatModel = NULL;
 	combatModelContents = 0;
 	nextSoundTime = NO_PROP_SOUND; // grayman #4609
+	m_bIsDragged = false;
+	m_bSlidingSoundPlaying = false;
 	spawnOrigin.Zero();
 	spawnAxis.Identity();
 	m_bGroundWhenDragged = false;
@@ -839,6 +841,7 @@ void idAFEntity_Base::Save( idSaveGame *savefile ) const
 	savefile->WriteVec3( spawnOrigin );
 	savefile->WriteMat3( spawnAxis );
 	savefile->WriteInt( nextSoundTime );
+	savefile->WriteBool( m_bIsDragged );
 
 	savefile->WriteBool( m_bGroundWhenDragged );
 	savefile->WriteInt( m_GroundBodyList.Num() );
@@ -881,6 +884,8 @@ void idAFEntity_Base::Restore( idRestoreGame *savefile )
 	savefile->ReadVec3( spawnOrigin );
 	savefile->ReadMat3( spawnAxis );
 	savefile->ReadInt( nextSoundTime );
+	savefile->ReadBool( m_bIsDragged );
+	m_bSlidingSoundPlaying = false;
 	LinkCombat();
 
 	savefile->ReadBool( m_bGroundWhenDragged );
@@ -931,6 +936,8 @@ void idAFEntity_Base::Spawn( void )
 	spawnOrigin = GetPhysics()->GetOrigin();
 	spawnAxis = GetPhysics()->GetAxis();
 	nextSoundTime = NO_PROP_SOUND; // grayman #4609
+	m_bIsDragged = false;
+	m_bSlidingSoundPlaying = false;
 	m_bGroundWhenDragged = spawnArgs.GetBool( "ground_when_dragged", "0" );
 	m_GroundBodyMinNum = spawnArgs.GetInt( "ground_min_number", "0" );
 	m_bDragAFDamping = spawnArgs.GetBool( "drag_af_damping", "0" );
@@ -980,6 +987,75 @@ bool idAFEntity_Base::LoadAF( void )
 
 /*
 ================
+idAFEntity_Base::SetIsDragged
+================
+*/
+void idAFEntity_Base::SetIsDragged( bool dragged )
+{
+	m_bIsDragged = dragged;
+	if ( !dragged && m_bSlidingSoundPlaying )
+	{
+		StopSound( SND_CHANNEL_BODY3, false );
+		m_bSlidingSoundPlaying = false;
+	}
+}
+
+/*
+================
+idAFEntity_Base::UpdateSlidingSounds
+
+Use the articulated figure's body velocities rather than the entity's
+root velocity: the body selected by the grabber is not necessarily the
+root body, and the AF can translate through its constraints.
+================
+*/
+void idAFEntity_Base::UpdateSlidingSounds( void )
+{
+	if ( !m_bIsDragged || IsHidden() || !IsActiveAF() )
+	{
+		if ( m_bSlidingSoundPlaying )
+		{
+			StopSound( SND_CHANNEL_BODY3, false );
+			m_bSlidingSoundPlaying = false;
+		}
+		return;
+	}
+
+	idPhysics_AF *afPhysics = static_cast<idPhysics_AF *>( GetPhysics() );
+	if ( !afPhysics )
+		return;
+
+	const idVec3 &gravityNormal = afPhysics->GetGravityNormal();
+	float maxPlanarSpeed = 0.0f;
+
+	for ( int i = 0; i < afPhysics->GetNumBodies(); i++ )
+	{
+		idVec3 velocity = afPhysics->GetLinearVelocity( i );
+		velocity -= ( velocity * gravityNormal ) * gravityNormal;
+		if ( velocity.LengthFast() > maxPlanarSpeed )
+			maxPlanarSpeed = velocity.LengthFast();
+	}
+
+	// Match the threshold used by idMoveable to avoid triggering on
+	// small solver jitter while the object is merely being held.
+	const float SLIDING_VELOCITY_THRESHOLD = 5.0f;
+	if ( maxPlanarSpeed > SLIDING_VELOCITY_THRESHOLD )
+	{
+		if ( !m_bSlidingSoundPlaying )
+		{
+			StartSound( "snd_sliding", SND_CHANNEL_BODY3, 0, false, NULL );
+			m_bSlidingSoundPlaying = true;
+		}
+	}
+	else if ( m_bSlidingSoundPlaying )
+	{
+		StopSound( SND_CHANNEL_BODY3, false );
+		m_bSlidingSoundPlaying = false;
+	}
+}
+
+/*
+================
 idAFEntity_Base::Think
 ================
 */
@@ -990,6 +1066,7 @@ void idAFEntity_Base::Think( void )
 		RunPhysics();
 		UpdateAnimation();
 	}
+	UpdateSlidingSounds();
 	if ( thinkFlags & TH_UPDATEVISUALS ) 
 	{
 		Present();

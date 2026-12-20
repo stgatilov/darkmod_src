@@ -318,6 +318,10 @@ void CGrabber::StopDrag( void )
 	// grayman #3858 - treat a dropped moveable prop torch the same way
 
 	idEntity* draggedEntity = m_dragEnt.GetEntity();
+	if ( draggedEntity && draggedEntity->IsType( idAFEntity_Base::Type ) )
+	{
+		static_cast<idAFEntity_Base *>( draggedEntity )->SetIsDragged( false );
+	}
 	if ( draggedEntity != NULL )
 	{
 		if ( draggedEntity->spawnArgs.GetBool("is_lantern","0") || draggedEntity->spawnArgs.GetBool("is_torch","0") )
@@ -761,6 +765,10 @@ void CGrabber::StartDrag( idPlayer *player, idEntity *newEnt, int bodyID, bool p
 	COMWorld = phys->GetOrigin( trace.c.id ) + COM * phys->GetAxis( trace.c.id ); // grayman #3631 new way (was (m_id))
 
 	m_dragEnt = newEnt;
+	if ( newEnt->IsType( idAFEntity_Base::Type ) )
+	{
+		static_cast<idAFEntity_Base *>( newEnt )->SetIsDragged( true );
+	}
 	m_joint = newJoint;
 	m_id = trace.c.id;
 

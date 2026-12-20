@@ -209,6 +209,7 @@ public:
 	virtual					~idAFEntity_Base( void ) override;
 
 	void					Spawn( void );
+	void					SetIsDragged( bool dragged );
 
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );
@@ -324,6 +325,9 @@ public:
 	* Next time this can make a sound
 	**/
 	int						nextSoundTime;	// grayman #4609 - made public
+	bool					m_bIsDragged;
+	bool					m_bSlidingSoundPlaying;
+	void					UpdateSlidingSounds( void );
 
 protected:
 	idAF					af;				// articulated figure
