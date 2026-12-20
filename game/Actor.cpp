@@ -47,6 +47,9 @@ idAnimState::idAnimState() {
 	channel			= ANIMCHANNEL_ALL;
 	animBlendFrames = 0;
 	lastAnimBlendFrames = 0;
+	handoff.active = false;
+	handoff.sourceChannel = ANIMCHANNEL_ALL;
+	handoff.blendFrames = 0;
 }
 
 /*
@@ -79,6 +82,11 @@ void idAnimState::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( channel );
 	savefile->WriteBool( idleAnim );
 	savefile->WriteBool( disabled );
+	savefile->WriteBool( handoff.active );
+	savefile->WriteInt( handoff.sourceChannel );
+	savefile->WriteString( handoff.sourceState );
+	savefile->WriteString( handoff.resumeState );
+	savefile->WriteInt( handoff.blendFrames );
 }
 
 /*
@@ -104,6 +112,11 @@ void idAnimState::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( channel );
 	savefile->ReadBool( idleAnim );
 	savefile->ReadBool( disabled );
+	savefile->ReadBool( handoff.active );
+	savefile->ReadInt( handoff.sourceChannel );
+	savefile->ReadString( handoff.sourceState );
+	savefile->ReadString( handoff.resumeState );
+	savefile->ReadInt( handoff.blendFrames );
 }
 
 /*
@@ -156,6 +169,10 @@ void idAnimState::SetState( const char *statename, int blendFrames ) {
 		DM_LOG(LC_AI, LT_INFO)LOGSTRING("Frame %d: New animstate %s (%s)\r", gameLocal.framenum, statename, self->name.c_str());
 	}
 
+	// An explicit state transition supersedes any pending channel handoff.
+	handoff.active = false;
+	handoff.sourceState.Clear();
+	handoff.resumeState.Clear();
 	state = statename;
 	disabled = false;
 	animBlendFrames = blendFrames;
@@ -299,14 +316,37 @@ idAnimator*	idAnimState::GetAnimator()
 idAnimState::Enable
 =====================
 */
-void idAnimState::Enable( int blendFrames ) 
+void idAnimState::Enable( int blendFrames )
 {
 	if ( disabled ) {
+		idStr resumeState = state;
+		int resumeBlendFrames = blendFrames;
+
+		if ( handoff.active ) {
+			// Resume this channel's own script state (e.g. Torso_Turn), not
+			// the source channel's state on the wrong animation channel.
+			if ( handoff.resumeState.Length() ) {
+				resumeState = handoff.resumeState;
+			}
+
+			// If the source channel is unchanged, retain the blend captured at
+			// handoff. If it changed, honor the blend requested by this enable.
+			const char *currentSourceState = self->GetAnimState( handoff.sourceChannel );
+			if ( currentSourceState && handoff.sourceState == currentSourceState ) {
+				resumeBlendFrames = handoff.blendFrames;
+			}
+		}
+
+		// Clear before SetState(), which invalidates any pending handoff.
+		handoff.active = false;
+		handoff.sourceState.Clear();
+		handoff.resumeState.Clear();
+
 		disabled = false;
-		animBlendFrames = blendFrames;
-		lastAnimBlendFrames = blendFrames;
-		if ( state.Length() ) {
-			SetState( state.c_str(), blendFrames );
+		animBlendFrames = resumeBlendFrames;
+		lastAnimBlendFrames = resumeBlendFrames;
+		if ( resumeState.Length() ) {
+			SetState( resumeState.c_str(), resumeBlendFrames );
 		}
 
 		if ( ai_debugScript.GetInteger() == self->entityNumber ) // #4057
@@ -314,6 +354,20 @@ void idAnimState::Enable( int blendFrames )
 			gameLocal.Printf( "%d: idAnimState::Enable channel %d\n", gameLocal.time, channel );
 		}
 	}
+}
+
+/*
+=====================
+idAnimState::BeginHandoff
+=====================
+*/
+void idAnimState::BeginHandoff( const idAnimState &source, int blendFrames )
+{
+	handoff.active = true;
+	handoff.sourceChannel = source.channel;
+	handoff.sourceState = source.state;
+	handoff.resumeState = state;
+	handoff.blendFrames = blendFrames;
 }
 
 /*
@@ -4548,18 +4602,22 @@ idActor::Event_OverrideAnim
 void idActor::Event_OverrideAnim( int channel ) {
 	switch ( channel ) {
 	case ANIMCHANNEL_HEAD:
-		headAnim.Disable();
 		if ( !torsoAnim.IsIdle() ) {
+			headAnim.BeginHandoff( torsoAnim, torsoAnim.lastAnimBlendFrames );
+			headAnim.Disable();
 			SyncAnimChannels( ANIMCHANNEL_HEAD, ANIMCHANNEL_TORSO, torsoAnim.lastAnimBlendFrames );
 		}
 		else {
+			headAnim.BeginHandoff( legsAnim, legsAnim.lastAnimBlendFrames );
+			headAnim.Disable();
 			SyncAnimChannels( ANIMCHANNEL_HEAD, ANIMCHANNEL_LEGS, legsAnim.lastAnimBlendFrames );
 		}
 		break;
 
 	case ANIMCHANNEL_TORSO:
-		torsoAnim.Disable();
 		legsAnim.Enable( legsAnim.lastAnimBlendFrames );  // #4063: make sure the channel we are sync'ing to is enabled.
+		torsoAnim.BeginHandoff( legsAnim, legsAnim.lastAnimBlendFrames );
+		torsoAnim.Disable();
 		SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, legsAnim.lastAnimBlendFrames );
 		if ( headAnim.IsIdle() ) {
 			SyncAnimChannels( ANIMCHANNEL_HEAD, ANIMCHANNEL_TORSO, torsoAnim.lastAnimBlendFrames );
@@ -4567,8 +4625,9 @@ void idActor::Event_OverrideAnim( int channel ) {
 		break;
 
 	case ANIMCHANNEL_LEGS:
-		legsAnim.Disable();
 		torsoAnim.Enable( torsoAnim.lastAnimBlendFrames ); // #4063: make sure the channel we are sync'ing to is enabled.
+		legsAnim.BeginHandoff( torsoAnim, torsoAnim.lastAnimBlendFrames );
+		legsAnim.Disable();
 		SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, torsoAnim.lastAnimBlendFrames );
 		break;
 

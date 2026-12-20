@@ -5453,11 +5453,22 @@ void idAI::Turn(const idVec3& pivotOffset) {
 		return;
 	}
 
-	// Delay turning for custom idle anims --SteveL #3806
-	// grayman - but not when moving, because we can't miss our turns
-	if (!AI_FORWARD)
+	// A pickpocket reaction owns the animation channels. Do not let a stale
+	// ideal_yaw from the preceding movement command rotate the actor while it
+	// is playing.
+	const char *waitState = WaitState();
+	if ( waitState && idStr( waitState ) == "pocketPicked" )
 	{
-		if ( WaitState() && ( idStr( WaitState() ) == "idle" || idStr( WaitState() ) == "idle_no_voice" ) )
+		return;
+	}
+
+	// Delay turning for custom idle anims --SteveL #3806.
+	// AI_FORWARD is only movement intent; use actual forward velocity so a
+	// newly-started movement command does not prematurely cancel the idle turn guard.
+	if ( waitState && ( idStr( waitState ) == "idle" || idStr( waitState ) == "idle_no_voice" ) )
+	{
+		const float forwardSpeed = physicsObj.GetLinearVelocity() * viewAxis[0];
+		if ( forwardSpeed < 1.0f )
 		{
 			return;
 		}

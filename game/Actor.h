@@ -170,6 +170,17 @@ class idDeclParticle;
 
 class idAnimState {
 public:
+	// Context retained while this channel is overridden by another channel.
+	// The follower resumes its own script state; sourceState records whether
+	// the driving channel changed while the follower was disabled.
+	struct animHandoff_t {
+		bool				active;
+		int				sourceChannel;
+		idStr				sourceState;
+		idStr				resumeState;
+		int				blendFrames;
+	};
+
 	bool					idleAnim;
 	idStr					state;
 	int						animBlendFrames;
@@ -196,6 +207,7 @@ public:
 	bool					Disabled( void ) const;
 	void					Enable( int blendFrames );
 	void					Disable( void );
+	void					BeginHandoff( const idAnimState &source, int blendFrames );
 	bool					AnimDone( int blendFrames ) const;
 	bool					IsIdle( void ) const;
 	animFlags_t				GetAnimFlags( void ) const;
@@ -212,6 +224,7 @@ private:
 	idThread *				thread;
 	int						channel;
 	bool					disabled;
+	animHandoff_t			handoff;
 };
 
 typedef struct {
