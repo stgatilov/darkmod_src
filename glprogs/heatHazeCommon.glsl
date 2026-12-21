@@ -46,7 +46,7 @@ vec3 heatHazeFragmentShader(
 	in sampler2D currentRender, in sampler2D displacementTexture,
 	bool saveForeground, in sampler2D currentDepth, 
 	bool useMask, in sampler2D maskTexture,
-	float blurDistance
+	float blurDistance, bool depthCheckBlur
 ) {
 	// load displacement vector from the texture
 	// note: it is also called "normal texture" for some weird reason
@@ -98,17 +98,33 @@ vec3 heatHazeFragmentShader(
 	}
 
 	if (blurDistance > 0.0) {
-		vec3 sum = vec3(0);
-		vec2 pos;
-		pos = displacedPos + vec2(blurDistance, 0) * invRenderSize;
-		sum += texture(currentRender, pos).rgb;
-		pos = displacedPos + vec2(0, blurDistance) * invRenderSize;
-		sum += texture(currentRender, pos).rgb;
-		pos = displacedPos + vec2(-blurDistance, 0) * invRenderSize;
-		sum += texture(currentRender, pos).rgb;
-		pos = displacedPos + vec2(0, -blurDistance) * invRenderSize;
-		sum += texture(currentRender, pos).rgb;
-		chosenColor = (chosenColor + sum) * 0.2;
+		vec3 sum = chosenColor;
+		float sampleCount = 1.0;
+		vec2 depthRenderSizeRatio = vec2(1.0);
+		if (depthCheckBlur)
+			depthRenderSizeRatio = textureSize(currentDepth, 0) * invRenderSize;
+
+		// Every blur tap is checked independently. A center-only depth test is
+		// insufficient: a blur tap can cross a foreground silhouette even when
+		// the displaced center sample is safely behind it.
+		vec2 blurOffsets[4] = vec2[4](
+			vec2( blurDistance, 0), vec2(0,  blurDistance),
+			vec2(-blurDistance, 0), vec2(0, -blurDistance)
+		);
+		for (int i = 0; i < 4; ++i) {
+			vec2 pos = clamp(displacedPos + blurOffsets[i] * invRenderSize, 0.0, 1.0);
+			bool acceptSample = true;
+			if (depthCheckBlur) {
+				vec2 depthPos = pos * depthRenderSizeRatio;
+				float sampleDepth = texture(currentDepth, depthPos).z;
+				acceptSample = sampleDepth >= glFragCoord.z;
+			}
+			if (acceptSample) {
+				sum += texture(currentRender, pos).rgb;
+				sampleCount += 1.0;
+			}
+		}
+		chosenColor = sum / sampleCount;
 	}
 
 	return chosenColor;

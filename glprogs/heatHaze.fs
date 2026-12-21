@@ -34,7 +34,7 @@ void main() {
 		u_texture0, u_texture1,
 		false, u_texture0,
 		false, u_texture0,
-		0.0
+		0.0, false
 	);
 	draw_Color = vec4(color, 1);
 }

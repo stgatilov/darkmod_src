@@ -37,7 +37,7 @@ void main() {
 		u_texture0, u_texture1,
 		true, u_texture3,
 		true, u_texture2,
-		u_localParam2.x
+		u_localParam2.x, false
 	);
 	draw_Color = vec4(color, 1);
 }
