@@ -792,27 +792,7 @@ bool I18NLocal::SetLanguage( const char* lang, bool firstTime ) {
 		gui = session->GetGui(idSession::gtMainMenu);
 	}
 
-	if ( gui && (!firstTime) && (oldLang != m_lang && (oldLang == "russian" || m_lang == "russian")))
-	{
-		// Restarting the game does not really work, the fonts are still broken
-		// (for some reason) and if the user was in a game, this would destroy his session.
-	    // this does not reload the fonts, either: cmdSystem->BufferCommandText( CMD_EXEC_NOW, "ReloadImages" );
-
-		// So instead just pop-up a message box:
-		gui->SetStateBool("MsgBoxVisible", true);
-
-		// TODO: Switching to Russian will show these strings in Russian, but the font is not yet there
-		//		 So translate these before loading the new dictionary, and the display them?
-		gui->SetStateString("MsgBoxTitle", Translate("#str_02206") );	// Language changed
-		gui->SetStateString("MsgBoxText", Translate("#str_02207") );	// You might need to manually restart the game to see the right characters.
-
-		gui->SetStateBool("MsgBoxLeftButtonVisible", false);
-		gui->SetStateBool("MsgBoxRightButtonVisible", false);
-		gui->SetStateBool("MsgBoxMiddleButtonVisible", true);
-		gui->SetStateString("MsgBoxMiddleButtonText", Translate("#str_07188"));
-
-		gui->SetStateString("MsgBoxMiddleButtonCmd", "close_msg_box");
-	}
+	//#2989 language change warning is no longer needed
 
 	return (oldLang != m_lang) ? true : false;
 }
