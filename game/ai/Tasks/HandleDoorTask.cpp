@@ -2387,7 +2387,7 @@ bool HandleDoorTask::OpenDoor()
 		else // use controller to open the door
 		{
 			// Trigger the frob action script
-			controllerPtr.GetEntity()->FrobAction(true);
+			controllerPtr.GetEntity()->FrobAction(true, false, owner);
 		}
 	}
 	else
@@ -2415,7 +2415,7 @@ void HandleDoorTask::CloseDoor(idAI* owner, CFrobDoor* frobDoor, idEntity* contr
 	else // door controlled by switches
 	{
 		// Trigger the frob action script
-		controller->FrobAction(true);
+		controller->FrobAction(true, false, owner);
 	}
 }
 

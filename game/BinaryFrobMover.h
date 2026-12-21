@@ -78,6 +78,7 @@ public:
 	virtual bool			Unlock(bool Master); // grayman #3643
 
 	virtual void			ToggleOpen();
+	void				SetActivator(idEntity* activator) { m_Activator = activator; }
 	virtual void			ToggleLock();
 	virtual bool			CanBeUsedByItem(const CInventoryItemPtr& item, const bool isFrobUse) override; // grayman #3643
 	virtual bool			UseByItem(EImpulseState impulseState, const CInventoryItemPtr& item) override; // grayman #3643
@@ -90,7 +91,7 @@ public:
 	virtual void			CloseAndLock();
 
 	// Ishtvan: Allow for fine control when frob is held
-	virtual void			FrobAction(bool frobMaster, bool isFrobPeerAction = false) override;
+	virtual void			FrobAction(bool frobMaster, bool isFrobPeerAction = false, idEntity* activator = NULL) override;
 	virtual void			FrobHeld(bool frobMaster, bool isFrobPeerAction = false, int holdTime = 0) override;
 	virtual void			FrobReleased(bool frobMaster, bool isFrobPeerAction = false, int holdTime = 0) override;
 
@@ -596,6 +597,8 @@ protected:
 	**/
 
 	idEntityPtr<idEntity>		m_lastUsedBy;
+	/** Entity responsible for the current open/close operation. */
+	idEntityPtr<idEntity>		m_Activator;
 
 	/**
 	* grayman #1327 - an AI that's searching around the door

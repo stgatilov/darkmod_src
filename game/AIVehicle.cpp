@@ -258,7 +258,7 @@ void CAIVehicle::Event_FrobRidable(idPlayer *player )
 	if( (AI_KNOCKEDOUT || AI_DEAD) && !m_Controller.GetEntity() )
 	{
 		// proceed with normal AI body frobbing code
-		idAI::FrobAction(true);
+		idAI::FrobAction(true, false, this);
 	}
 	else
 		PlayerFrob(player);

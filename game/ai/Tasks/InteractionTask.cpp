@@ -105,7 +105,7 @@ bool InteractionTask::Perform(Subsystem& subsystem)
 	if ( ( _waitEndTime > 0 ) && ( gameLocal.time >= _waitEndTime) )
 	{
 		// Trigger the frob action script
-		_interactEnt->FrobAction(true);
+		_interactEnt->FrobAction(true, false, owner);
 		return true;
 	}
 	else if ( ( _waitEndTime < 0 ) && ( owner->GetMoveStatus() == MOVE_STATUS_DONE) )

@@ -9518,7 +9518,7 @@ void idEntity::UpdateFrobDisplay()
 	SetShaderParm(FROB_SHADERPARM, param);
 }
 
-void idEntity::FrobAction(bool frobMaster, bool isFrobPeerAction)
+void idEntity::FrobAction(bool frobMaster, bool isFrobPeerAction, idEntity* activator)
 {
 	if (m_FrobActionLock) return; // prevent double-entering this function
 
@@ -9531,7 +9531,7 @@ void idEntity::FrobAction(bool frobMaster, bool isFrobPeerAction)
 
 	if (master != NULL)
 	{
-		master->FrobAction(frobMaster, isFrobPeerAction);
+		master->FrobAction(frobMaster, isFrobPeerAction, activator);
 
 		m_FrobActionLock = false;
 		return;
@@ -9547,7 +9547,7 @@ void idEntity::FrobAction(bool frobMaster, bool isFrobPeerAction)
 			if (ent != NULL && ent != this)
 			{
 				// Propagate the frob action, but inhibit calls to frob_masters
-				ent->FrobAction(false, true);
+				ent->FrobAction(false, true, activator);
 			}
 		}
 	}

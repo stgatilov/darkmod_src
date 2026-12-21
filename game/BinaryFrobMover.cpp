@@ -102,6 +102,7 @@ CBinaryFrobMover::CBinaryFrobMover()
 	m_closedBox.Clear();	// grayman #2345
 	m_registeredAI.Clear();	// grayman #1145
 	m_lastUsedBy = NULL;	// grayman #2859
+	m_Activator = NULL;
 	m_searching = NULL;		// grayman #1327 - someone searching around this door
 	m_targetingOff = false; // grayman #3029
 	m_wasFoundLocked = false; // grayman #3104
@@ -183,6 +184,7 @@ void CBinaryFrobMover::Save(idSaveGame *savefile) const
 	}
 
 	m_lastUsedBy.Save(savefile);			// grayman #2859
+	m_Activator.Save(savefile);
 	m_searching.Save(savefile);				// grayman #1327
 	savefile->WriteBool(m_targetingOff);	// grayman #3029
 	savefile->WriteBool(m_wasFoundLocked);	// grayman #3104
@@ -245,6 +247,7 @@ void CBinaryFrobMover::Restore( idRestoreGame *savefile )
 	}
 
 	m_lastUsedBy.Restore(savefile);				// grayman #2859
+	m_Activator.Restore(savefile);
 	m_searching.Restore(savefile);				// grayman #1327
 	savefile->ReadBool(m_targetingOff);			// grayman #3029
 	savefile->ReadBool(m_wasFoundLocked);		// grayman #3104
@@ -963,6 +966,10 @@ void CBinaryFrobMover::DoneStateChange()
 
 	// Invoked the script object to notify it about the state change
 	CallStateScript();
+
+	// The operation has completed. Do not let a later unrelated activation
+	// inherit this operation's activator.
+	m_Activator = NULL;
 }
 
 bool CBinaryFrobMover::IsAtOpenPosition()
@@ -1001,7 +1008,14 @@ void CBinaryFrobMover::CallStateScript()
 
 void CBinaryFrobMover::Event_Activate(idEntity *activator) 
 {
+	// Preserve the entity supplied by the engine activation event until the
+	// resulting movement has completed and its targets have been triggered.
+	m_Activator = activator;
 	ToggleOpen();
+	if (!IsMoving() && !m_StateChange)
+	{
+		m_Activator = NULL;
+	}
 }
 
 void CBinaryFrobMover::OnTeamBlocked(idEntity* blockedEntity, idEntity* blockingEntity)
@@ -1089,7 +1103,12 @@ void CBinaryFrobMover::ApplyImpulse(idEntity *ent, int id, const idVec3 &point, 
 
 		if (ImpulseMagSq >= SwitchThreshSq)
 		{
+			m_Activator = ent;
 			ToggleOpen();
+			if (!IsMoving() && !m_StateChange)
+			{
+				m_Activator = NULL;
+			}
 		}
 	}
 
@@ -1349,7 +1368,7 @@ void CBinaryFrobMover::OnStartOpen(bool wasClosed, bool bMaster)
 		// trigger our targets on opening, if set to do so
 		if (spawnArgs.GetBool("trigger_on_open", "0"))
 		{
-			ActivateTargets(this);
+			ActivateTargets(m_Activator.GetEntity() != NULL ? m_Activator.GetEntity() : this);
 		}
 	}
 
@@ -1373,7 +1392,7 @@ void CBinaryFrobMover::OnOpenPositionReached()
 	if (spawnArgs.GetBool("trigger_when_opened", "0"))
 	{
 		// trigger our targets when completely opened, if set to do so
-		ActivateTargets(this);
+		ActivateTargets(m_Activator.GetEntity() != NULL ? m_Activator.GetEntity() : this);
 	}
 
 	// Check if we should move back to the closedpos after use
@@ -1393,7 +1412,7 @@ void CBinaryFrobMover::OnClosedPositionReached()
 	// trigger our targets on completely closing, if set to do so
 	if (spawnArgs.GetBool("trigger_on_close", "0"))
 	{
-		ActivateTargets(this);
+		ActivateTargets(m_Activator.GetEntity() != NULL ? m_Activator.GetEntity() : this);
 	}
 
 	// Check if we should move back to the openpos
@@ -1613,9 +1632,14 @@ void CBinaryFrobMover::Event_HandleLockRequest()
 	}
 }
 
-void CBinaryFrobMover::FrobAction(bool frobMaster, bool isFrobPeerAction)
+void CBinaryFrobMover::FrobAction(bool frobMaster, bool isFrobPeerAction, idEntity* activator)
 {
-	idEntity::FrobAction( frobMaster, isFrobPeerAction );
+	m_Activator = activator;
+	idEntity::FrobAction( frobMaster, isFrobPeerAction, activator );
+	if (!IsMoving() && !m_StateChange)
+	{
+		m_Activator = NULL;
+	}
 	if( m_bInterruptable && cv_tdm_door_control.GetBool() )
 		m_bFineControlStarting = true;
 }

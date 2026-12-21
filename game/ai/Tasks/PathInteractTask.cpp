@@ -86,7 +86,7 @@ bool PathInteractTask::Perform(Subsystem& subsystem)
 	if (gameLocal.time >= _waitEndTime)
 	{
 		// Trigger the frob action script
-		_target->FrobAction(true);
+		_target->FrobAction(true, false, owner);
 		return true;
 	}
 	

@@ -827,8 +827,9 @@ public:
 	 * @frobMaster indicates whether the entity is allowed to call its master or not.
 	 *
 	 * @isFrobPeerAction: this is TRUE if this frob action was propagated from a peer.
+	 * @activator: entity that initiated the frob action (player or AI), if known.
 	 */
-	virtual void FrobAction(bool frobMaster, bool isFrobPeerAction = false);
+	virtual void FrobAction(bool frobMaster, bool isFrobPeerAction = false, idEntity* activator = NULL);
 
 	/**
 	* Function that is called if the player holds down the frob button on this object

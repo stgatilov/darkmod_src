@@ -12136,7 +12136,7 @@ void idPlayer::PerformFrob(EImpulseState impulseState, idEntity* target, bool al
 		// hide the entity.
 
 		// Trigger the frob action script on key down
-		target->FrobAction(true);
+		target->FrobAction(true, false, this);
 
 		CInventoryItemPtr addedItem = AddToInventory(target);
 

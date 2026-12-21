@@ -70,6 +70,11 @@ void CFrobButton::ApplyImpulse( idEntity *ent, int id, const idVec3 &point, cons
 	// Check if the impulse is applied in the right direction
 	if (impulse * m_Translation >= 0)
 	{
+		SetActivator(ent);
 		Operate();
+		if (!IsMoving() && !IsChangingState())
+		{
+			SetActivator(NULL);
+		}
 	}
 }
