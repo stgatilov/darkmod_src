@@ -21,14 +21,18 @@ in vec4 attr_TexCoord;
 in vec4 attr_Position;
 
 out vec2 var_TexCoord;
+out vec3 var_WorldNormal;
 
 uniform float u_depth;
 uniform vec4 u_texMatrix[2];
+uniform mat4 u_modelMatrix;
 
 void main() {
 	vec4 transformed = tdm_transform(attr_Position);
 	transformed.z -= u_depth * transformed.w;
 	gl_Position = transformed;
 	var_TexCoord.x = dot(attr_TexCoord, u_texMatrix[0]);
-	var_TexCoord.y = dot(attr_TexCoord, u_texMatrix[1]);
+	var_TexCoord.y = dot(attr_TexCoord, u_texMatrix[1]);	
+	// Match computeAmbientGeometry() in tdm_interaction.glsl.
+	var_WorldNormal = normalize(mat3(u_modelMatrix) * attr_Normal);
 }

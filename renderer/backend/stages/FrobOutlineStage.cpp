@@ -21,6 +21,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #include "renderer/tr_local.h"
 #include "renderer/backend/FrameBuffer.h"
 #include "renderer/backend/FrameBufferManager.h"
+#include "renderer/backend/stages/AmbientOcclusionStage.h"
 
 idCVar r_newFrob( "r_newFrob", "0", CVAR_RENDERER | CVAR_ARCHIVE,
 	"Controls how objects are frob-highlighted:\n"
@@ -52,6 +53,7 @@ idCVar r_frobHighlightColorMulB( "r_frobHighlightColorMulB", "0.3", CVAR_RENDERE
 idCVar r_frobHighlightColorAddR( "r_frobHighlightColorAddR", "0.02", CVAR_RENDERER | CVAR_FLOAT | CVAR_ARCHIVE , "Added color of the frob highlight - red component" );
 idCVar r_frobHighlightColorAddG( "r_frobHighlightColorAddG", "0.02", CVAR_RENDERER | CVAR_FLOAT | CVAR_ARCHIVE , "Added color of the frob highlight - green component" );
 idCVar r_frobHighlightColorAddB( "r_frobHighlightColorAddB", "0.02", CVAR_RENDERER | CVAR_FLOAT | CVAR_ARCHIVE , "Added color of the frob highlight - blue component" );
+idCVar r_frobLightingStrength( "r_frobLightingStrength", "2.0", CVAR_RENDERER | CVAR_FLOAT | CVAR_ARCHIVE, "Exponent applied to ambient-world and SSAO samples on frob highlights (1 = linear, higher values increase darkening)" );
 idCVar r_frobOutlineBlurPasses( "r_frobOutlineBlurPasses", "2", CVAR_RENDERER|CVAR_FLOAT|CVAR_ARCHIVE, "Thickness of the new frob outline" );
 
 namespace {
@@ -65,6 +67,10 @@ namespace {
 		DEFINE_UNIFORM( vec4, colorAdd )
 		DEFINE_UNIFORM( vec4, texMatrix )
 		DEFINE_UNIFORM( sampler, diffuse )
+		DEFINE_UNIFORM( sampler, ssao )
+		DEFINE_UNIFORM( sampler, ambientWorldDiffuseCubeMap )
+		DEFINE_UNIFORM( vec2, renderResolution )
+		DEFINE_UNIFORM( float, lightingStrength )
 		DEFINE_UNIFORM( float, alphaTest )
 	};
 
@@ -324,6 +330,17 @@ void FrobOutlineStage::DrawSurfaces( idList<drawSurf_t*> &surfs, bool highlight,
 	frobUniforms->depth.Set( 0.f );
 	frobUniforms->color.Set( r_frobHighlightColorMulR.GetFloat(), r_frobHighlightColorMulG.GetFloat(), r_frobHighlightColorMulB.GetFloat(), 1 );
 	frobUniforms->colorAdd.Set( r_frobHighlightColorAddR.GetFloat(), r_frobHighlightColorAddG.GetFloat(), r_frobHighlightColorAddB.GetFloat(), 1 );
+	if ( highlight ) {
+		// Use the same generated cubemap as ambient_world interactions.
+		frobUniforms->ssao.Set( 2 );
+		frobUniforms->ambientWorldDiffuseCubeMap.Set( 3 );
+		frobUniforms->renderResolution.Set( frameBuffers->activeFbo->Width(), frameBuffers->activeFbo->Height() );
+		frobUniforms->lightingStrength.Set( idMath::ClampFloat( 1.0f, 8.0f, r_frobLightingStrength.GetFloat() ) );
+		GL_SelectTexture( 2 );
+		ambientOcclusion->BindSSAOTexture( 2 );
+		GL_SelectTexture( 3 );
+		globalImages->ImageFromFile( "_ambientWorldDiffuseCubeMap", TF_LINEAR, false, TR_REPEAT, TD_HIGH_QUALITY, CF_NATIVE )->Bind();
+	}
 
 	DrawElements( surfs, highlightShader, enableAlphaTest );
 }
