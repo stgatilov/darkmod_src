@@ -15,6 +15,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 
 #pragma tdm_include "tdm_utils.glsl"
 #pragma tdm_include "tdm_poissondisk.glsl"  // note: adds uniform
+#pragma tdm_define "INTERACTION_SOFT_SHADOWS"	// set by the engine when r_softShadowsQuality > 0; unused code still costs registers
 
 vec3 CubeMapDirectionToUv(vec3 v, out int faceIdx) {
 	vec3 v1 = abs(v);
@@ -114,6 +115,9 @@ float computeShadowMapCoefficient(
 	float centerBlockerZ = ShadowAtlasForVector(shadowMap, shadowRect, L);
 	float lit = float(centerBlockerZ >= centerFragZ - errorMargin);
 #endif
+#ifndef INTERACTION_SOFT_SHADOWS
+	return lit * fallAngleLimiter;
+#else
 	if (softQuality == 0)
 		return lit * fallAngleLimiter;
 
@@ -195,4 +199,5 @@ float computeShadowMapCoefficient(
 	lit /= softQuality + 1;
 
 	return lit * fallAngleLimiter;
+#endif
 }

@@ -16,6 +16,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #pragma tdm_include "tdm_utils.glsl"
 #pragma tdm_include "tdm_shadowstencilsoft_shared.glsl"
 #pragma tdm_include "tdm_poissondisk.glsl"  // note: adds uniform
+#pragma tdm_define "INTERACTION_SOFT_SHADOWS"	// set by the engine when r_softShadowsQuality > 0; unused code still costs registers
 
 float fetchStencilShadowTexture(usampler2D stencilTexture, vec2 texCoord) {
 	float stTex = float(texture(stencilTexture, texCoord).r);
@@ -31,6 +32,9 @@ float computeStencilSoftShadow(
 	int softQuality, float softRadius,
 	sampler2D stencilMipmapsTexture, ivec2 stencilMipmapsLevel, vec4 stencilMipmapsScissor 
 ) {
+#ifndef INTERACTION_SOFT_SHADOWS
+	return 1.0;	// compiled out: hard stencil shadows are done by the stencil test on C++ side
+#else
 	vec2 texSize = vec2(textureSize(stencilTexture, 0));
 	vec2 pixSize = vec2(1.0, 1.0) / texSize;
 	vec2 baseTexCoord = gl_FragCoord.xy * pixSize;
@@ -132,4 +136,5 @@ float computeStencilSoftShadow(
 	}
 
 	return stencil / sumWeight;
+#endif
 }
