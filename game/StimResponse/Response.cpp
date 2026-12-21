@@ -31,6 +31,10 @@ CResponse::CResponse(idEntity* owner, StimType type, int uniqueId) :
 	m_ScriptFunction = NULL;
 	m_MinDamage = 0.0f;
 	m_MaxDamage = 0;
+	m_MinMagnitude = 0.0f;
+	m_MaxMagnitude = 0.0f;
+	m_HasMinMagnitude = false;
+	m_HasMaxMagnitude = false;
 	m_NumRandomEffects = 0;
 }
 
@@ -47,6 +51,10 @@ void CResponse::Save(idSaveGame *savefile) const
 	savefile->WriteString(m_ScriptFunction.c_str());
 	savefile->WriteFloat(m_MinDamage);
 	savefile->WriteFloat(m_MaxDamage);
+	savefile->WriteFloat(m_MinMagnitude);
+	savefile->WriteFloat(m_MaxMagnitude);
+	savefile->WriteBool(m_HasMinMagnitude);
+	savefile->WriteBool(m_HasMaxMagnitude);
 	savefile->WriteInt(m_NumRandomEffects);
 
 	savefile->WriteInt(m_ResponseEffects.Num());
@@ -63,6 +71,10 @@ void CResponse::Restore(idRestoreGame *savefile)
 	savefile->ReadString(m_ScriptFunction);
 	savefile->ReadFloat(m_MinDamage);
 	savefile->ReadFloat(m_MaxDamage);
+	savefile->ReadFloat(m_MinMagnitude);
+	savefile->ReadFloat(m_MaxMagnitude);
+	savefile->ReadBool(m_HasMinMagnitude);
+	savefile->ReadBool(m_HasMaxMagnitude);
 	savefile->ReadInt(m_NumRandomEffects);
 
 	int num;
@@ -75,21 +87,58 @@ void CResponse::Restore(idRestoreGame *savefile)
 	}
 }
 
+float CResponse::CalculateMagnitude(idEntity *sourceEntity, const CStimPtr& stim) const
+{
+	// Preserve the legacy default used by virtual responses (frob, trigger, etc.).
+	if (stim == NULL)
+		return 10.0f;
+
+	idEntity* owner = m_Owner.GetEntity();
+	float magnitude = stim->m_Magnitude;
+
+	// This is the same distance/falloff calculation previously performed
+	// after OnStim(). Keep it unchanged to preserve existing magnitude values.
+	float distance = (owner->GetPhysics()->GetOrigin() - sourceEntity->GetPhysics()->GetOrigin()).LengthFast();
+
+	using std::min;
+	// Be sure to use GetRadius() to consider time-dependent radii.
+	float radius = stim->GetRadius();
+	float base = 1 - min(radius, distance) / idMath::Fmax(radius, 1e-3f);
+
+	// The magnitude is between [0, magnitude] for positive falloff exponents.
+	magnitude *= pow(base, stim->m_FallOffExponent);
+	return magnitude;
+}
+
+bool CResponse::AcceptsMagnitude(float magnitude) const
+{
+	return (!m_HasMinMagnitude || magnitude >= m_MinMagnitude) &&
+		(!m_HasMaxMagnitude || magnitude <= m_MaxMagnitude);
+}
+
 void CResponse::TriggerResponse(idEntity *sourceEntity, const CStimPtr& stim)
 {
-	// Perform the probability check
+	// Perform the inexpensive probability/timeout check first. Magnitude
+	// calculation requires distance and falloff work, so avoid it when the
+	// response would fail its chance check anyway.
 	if (!CheckChance()) return;
+
+	// A successful chance check is consumed even if the magnitude is outside
+	// the configured range. Do not notify the owner or run effects in that case.
+	float magnitude = CalculateMagnitude(sourceEntity, stim);
+	if (!AcceptsMagnitude(magnitude)) return;
 
 	idEntity* owner = m_Owner.GetEntity();
 	DM_LOG(LC_STIM_RESPONSE, LT_DEBUG)LOGSTRING(
-		"TriggerResponse:  type %s  func %s  owner %s  source %s\r",
+		"TriggerResponse:  type %s  func %s  owner %s  source %s  magnitude %.3f\r",
 		stim ? stim->m_StimTypeName.c_str() : "[NULL]",
 		m_ScriptFunction.c_str(),
 		owner->GetName(),
-		sourceEntity ? sourceEntity->GetName() : "[NULL]"
+		sourceEntity ? sourceEntity->GetName() : "[NULL]",
+		magnitude
 	);
 
-	// Notify the owner entity
+	// Notify the owner entity only after both chance and magnitude checks pass.
 	owner->OnStim(stim, sourceEntity);
 
 	const function_t* func = owner->scriptObject.GetFunction(m_ScriptFunction.c_str());
@@ -112,26 +161,6 @@ void CResponse::TriggerResponse(idEntity *sourceEntity, const CStimPtr& stim)
 		DM_LOG(LC_STIM_RESPONSE, LT_ERROR)LOGSTRING("ResponseActionScript not found! [%s]\r", m_ScriptFunction.c_str());
 	}
 
-	// Default magnitude (in case we have a NULL stim)
-	float magnitude = 10;
-
-	if (stim != NULL)
-	{
-		// We have a "real" stim causing this response, retrieve the properties
-
-		// Calculate the magnitude of the stim based on the distance and the falloff model
-		magnitude = stim->m_Magnitude;
-		float distance = (owner->GetPhysics()->GetOrigin() - sourceEntity->GetPhysics()->GetOrigin()).LengthFast();
-		
-		using std::min;
-		// greebo: Be sure to use GetRadius() to consider time-dependent radii
-		float radius = stim->GetRadius();
-		float base = 1 - min(radius, distance) / idMath::Fmax(radius, 1e-3f);
-		
-		// Calculate the falloff value (the magnitude is between [0, magnitude] for positive falloff exponents)
-		magnitude *= pow(base, stim->m_FallOffExponent);
-	}
-	
 	//DM_LOG(LC_STIM_RESPONSE, LT_ERROR)LOGSTRING("Available Response Effects: %u\r", m_ResponseEffects.Num());
 	if (m_NumRandomEffects > 0) {
 		// Random effect mode, choose exactly m_NumRandomEffects to fire

@@ -441,6 +441,22 @@ bool CStimResponseCollection::ParseSpawnArg(const idDict& args, idEntity* owner,
 	{
 		sr->m_ChanceTimer = args.GetInt(va("sr_chance_timeout_%u", index), "-1");
 
+		// Optional inclusive limits on the effective stimulus magnitude.
+		// Check key presence separately so an explicit threshold of zero is valid.
+		idStr minMagnitudeKey = va("sr_min_magnitude_%u", index);
+		idStr maxMagnitudeKey = va("sr_max_magnitude_%u", index);
+		resp->m_HasMinMagnitude = (args.FindKey(minMagnitudeKey.c_str()) != NULL);
+		resp->m_HasMaxMagnitude = (args.FindKey(maxMagnitudeKey.c_str()) != NULL);
+		resp->m_MinMagnitude = args.GetFloat(minMagnitudeKey.c_str(), "0");
+		resp->m_MaxMagnitude = args.GetFloat(maxMagnitudeKey.c_str(), "0");
+		if (resp->m_HasMinMagnitude && resp->m_HasMaxMagnitude &&
+			resp->m_MinMagnitude > resp->m_MaxMagnitude)
+		{
+			DM_LOG(LC_STIM_RESPONSE, LT_WARNING)LOGSTRING(
+				"Response %s on %s has sr_min_magnitude greater than sr_max_magnitude; response will never match.\r",
+				resp->m_StimTypeName.c_str(), owner->GetName());
+		}
+
 		resp->m_NumRandomEffects = args.GetInt(va("sr_random_effects_%u", index), "0");
 
 		// Get the name of the script function for processing the response

@@ -46,6 +46,12 @@ public:
 	*/
 	virtual void TriggerResponse(idEntity *sourceEntity, const CStimPtr& stim = CStimPtr());
 
+	/** Calculate the effective stimulus magnitude, including distance falloff. */
+	float CalculateMagnitude(idEntity *sourceEntity, const CStimPtr& stim) const;
+
+	/** Return false when the effective magnitude is outside the configured range. */
+	bool AcceptsMagnitude(float magnitude) const;
+
 	/**
 	 * Set the response script action.
 	 */
@@ -81,7 +87,13 @@ protected:
 	/**
 	 * No more than this.
 	 */
-	float				m_MaxDamage;
+	float			m_MaxDamage;
+
+	/** Optional inclusive limits for the effective stimulus magnitude. */
+	float			m_MinMagnitude;
+	float			m_MaxMagnitude;
+	bool			m_HasMinMagnitude;
+	bool			m_HasMaxMagnitude;
 
 	/**
 	* If non-zero, this specifies the number of effects
