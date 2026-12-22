@@ -27,17 +27,27 @@ uniform int u_texgen;
 uniform mat4 u_textureMatrix;
 uniform vec3 u_viewOrigin;
 
+// optional mask texture ("maskMap" stage keyword) with its own transform
+uniform int u_maskEnabled;
+uniform mat4 u_maskTextureMatrix;
+
 in vec4 attr_Position;
 in vec2 attr_TexCoord;
 in vec4 attr_Color;
 
 out vec4 var_TexCoord;
 out vec4 var_Color;
+out vec4 var_MaskTexCoord;
 
 void main() {
 	gl_Position = objectPosToClip(attr_Position, u_modelViewMatrix, u_projectionMatrix);
 
 	var_Color = attr_Color * u_colorMul + u_colorAdd;
+
+	var_MaskTexCoord = vec4(0, 0, 0, 1);
+	if (u_maskEnabled != 0) {
+		var_MaskTexCoord = u_maskTextureMatrix * vec4(attr_TexCoord, 0, 1);
+	}
 
 	if (u_texgen == TEXGEN_EXPLICIT) {
 		var_TexCoord = u_textureMatrix * vec4(attr_TexCoord, 0, 1);

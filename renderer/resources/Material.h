@@ -234,6 +234,7 @@ typedef struct {
 
 	newShaderStage_t	*newStage;			// vertex / fragment program based stage
 	parallaxStage_t		*parallax;			// stgatilov: parallax-specific settings (only SL_PARALLAX)
+	textureStage_t		*maskTexture;		// optional "maskMap": its alpha (with own maskScroll/maskScale/...) replaces output alpha
 
 } shaderStage_t;
 

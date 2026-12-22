@@ -43,6 +43,9 @@ struct SimpleTextureUniforms : GLSLUniformGroup {
 	DEFINE_UNIFORM( vec3, viewOrigin )
 	DEFINE_UNIFORM( sampler, texture )
 	DEFINE_UNIFORM( sampler, cubemap )
+	DEFINE_UNIFORM( int, maskEnabled )
+	DEFINE_UNIFORM( mat4, maskTextureMatrix )
+	DEFINE_UNIFORM( sampler, maskTexture )
 };
 
 struct EnvironmentUniforms : GLSLUniformGroup {
@@ -59,6 +62,10 @@ struct EnvironmentUniforms : GLSLUniformGroup {
 	DEFINE_UNIFORM( vec4, constant )
 	DEFINE_UNIFORM( vec4, fresnel )
 	DEFINE_UNIFORM( int, tonemapOutputColor )
+	DEFINE_UNIFORM( int, maskEnabled )
+	DEFINE_UNIFORM( mat4, maskTextureMatrix )
+	DEFINE_UNIFORM( float, maskAlpha )
+	DEFINE_UNIFORM( sampler, maskTexture )
 };
 
 struct SoftParticleUniforms : GLSLUniformGroup {
@@ -376,6 +383,17 @@ void SurfacePassesStage::DrawSimpleTexture( const drawSurf_t *drawSurf, const sh
 		uniforms->colorAdd.Set( regColor );
 	}
 
+	// optional mask texture: its alpha (times stage alpha) becomes the output alpha
+	uniforms->maskTexture.Set( 2 );
+	if ( pStage->maskTexture && texgen != TEXGEN_CUBEMAP ) {
+		uniforms->maskEnabled.Set( 1 );
+		uniforms->maskTextureMatrix.Set( RB_GetShaderTextureMatrix( regs, pStage->maskTexture ) );
+		GL_SelectTexture( 2 );
+		pStage->maskTexture->image->Bind();
+	} else {
+		uniforms->maskEnabled.Set( 0 );
+	}
+
 	GL_State( pStage->drawStateBits );
 
 	// draw it
@@ -437,6 +455,18 @@ void SurfacePassesStage::DrawEnvironment( const drawSurf_t *drawSurf, const shad
 		uniforms->constant.Set( regColor );
 		uniforms->fresnel.Set( idVec4(0.0f) );
 		uniforms->tonemapOutputColor.Set( false );
+	}
+
+	// optional mask texture: its alpha (times stage alpha) becomes the output alpha
+	uniforms->maskTexture.Set( 2 );
+	if ( pStage->maskTexture ) {
+		uniforms->maskEnabled.Set( 1 );
+		uniforms->maskTextureMatrix.Set( RB_GetShaderTextureMatrix( drawSurf->shaderRegisters, pStage->maskTexture ) );
+		uniforms->maskAlpha.Set( regColor[3] );
+		GL_SelectTexture( 2 );
+		pStage->maskTexture->image->Bind();
+	} else {
+		uniforms->maskEnabled.Set( 0 );
 	}
 
 	GL_State( pStage->drawStateBits );

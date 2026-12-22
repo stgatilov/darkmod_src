@@ -169,6 +169,10 @@ void idMaterial::FreeData() {
 				Mem_Free( stages[i].parallax );
 				stages[i].parallax = NULL;
 			}
+			if ( stages[i].maskTexture != NULL ) {
+				Mem_Free( stages[i].maskTexture );
+				stages[i].maskTexture = NULL;
+			}
 		}
 		R_StaticFree( stages );
 		stages = NULL;
@@ -1188,6 +1192,13 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 	memset( &newStage, 0, sizeof( newStage ) );
 	parallaxStage_t parallax;	// default-contructed
 
+	// optional mask texture: "maskMap <image>", transformed by maskScroll/maskTranslate/maskScale/...
+	// its alpha replaces output alpha, so "blend gl_src_alpha, ..." masks the stage without framebuffer alpha
+	textureStage_t maskTs;
+	memset( &maskTs, 0, sizeof( maskTs ) );
+	char maskImageName[MAX_IMAGE_NAME];
+	maskImageName[0] = 0;
+
 	ss = &pd->parseStages[numStages];
 	ts = &ss->texture;
 	pd->usesFrobParm = false;
@@ -1203,8 +1214,19 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 			return;
 		}
 
+		// texture transform keywords prefixed with "mask" apply to the mask texture
+		textureStage_t *transformTarget = ts;
+		if ( !idStr::Icmpn( token.c_str(), "mask", 4 ) ) {
+			const char *rest = token.c_str() + 4;
+			if ( !idStr::Icmp( rest, "scroll" ) || !idStr::Icmp( rest, "translate" ) || !idStr::Icmp( rest, "scale" ) ||
+				!idStr::Icmp( rest, "centerScale" ) || !idStr::Icmp( rest, "shear" ) || !idStr::Icmp( rest, "rotate" ) ) {
+				transformTarget = &maskTs;
+				token = idStr( rest );
+			}
+		}
+
 		// the close brace for the entire material ends the draw block
-		else if ( token == "}" ) {
+		if ( token == "}" ) {
 			break;
 		}
 
@@ -1225,6 +1247,12 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 		else if (  !token.Icmp( "map" ) ) {
 			str = R_ParsePastImageProgram( src );
 			idStr::Copynz( imageName, str, sizeof( imageName ) );
+			continue;
+		}
+
+		else if ( !token.Icmp( "maskMap" ) ) {
+			str = R_ParsePastImageProgram( src );
+			idStr::Copynz( maskImageName, str, sizeof( maskImageName ) );
 			continue;
 		}
 
@@ -1443,7 +1471,7 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 			matrix[1][1] = GetExpressionConstant( 1.0f );
 			matrix[1][2] = b;
 
-			MultiplyTextureMatrix( ts, matrix );
+			MultiplyTextureMatrix( transformTarget, matrix );
 			continue;
 		}
 		else if ( !token.Icmp( "scale" ) ) {
@@ -1458,7 +1486,7 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 			matrix[1][1] = b;
 			matrix[1][2] = GetExpressionConstant( 0.0f );
 
-			MultiplyTextureMatrix( ts, matrix );
+			MultiplyTextureMatrix( transformTarget, matrix );
 			continue;
 		}
 		else if ( !token.Icmp( "centerScale" ) ) {
@@ -1473,7 +1501,7 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 			matrix[1][1] = b;
 			matrix[1][2] = EmitOp( GetExpressionConstant( 0.5f ), EmitOp( GetExpressionConstant( 0.5f ), b, OP_TYPE_MULTIPLY ), OP_TYPE_SUBTRACT );
 
-			MultiplyTextureMatrix( ts, matrix );
+			MultiplyTextureMatrix( transformTarget, matrix );
 			continue;
 		}
 		else if ( !token.Icmp( "shear" ) ) {
@@ -1488,7 +1516,7 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 			matrix[1][1] = GetExpressionConstant( 1.0f );
 			matrix[1][2] = EmitOp( GetExpressionConstant( -0.5f ), b, OP_TYPE_MULTIPLY );
 
-			MultiplyTextureMatrix( ts, matrix );
+			MultiplyTextureMatrix( transformTarget, matrix );
 			continue;
 		}
 		else if ( !token.Icmp( "rotate" ) ) {
@@ -1525,7 +1553,7 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 										EmitOp( GetExpressionConstant( -0.5f ), cosReg, OP_TYPE_MULTIPLY ), OP_TYPE_ADD ),
 										GetExpressionConstant( 0.5f ), OP_TYPE_ADD );
 
-			MultiplyTextureMatrix( ts, matrix );
+			MultiplyTextureMatrix( transformTarget, matrix );
 			continue;
 		}
 
@@ -1751,6 +1779,19 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 	} else if ( !ts->cinematic && !ts->dynamic && !ss->newStage ) {
 		common->Warning( "material '%s' had stage with no image", GetName() );
 		ts->image = globalImages->defaultImage;
+	}
+
+	// optional mask texture (same filtering / repeat options as the main image)
+	if ( maskImageName[0] ) {
+		maskTs.texgen = TG_EXPLICIT;
+		maskTs.image = globalImages->ImageFromFile( maskImageName, tf, allowPicmip, trp, td );
+		if ( !maskTs.image ) {
+			maskTs.image = globalImages->defaultImage;
+		}
+		ss->maskTexture = (textureStage_t *)Mem_Alloc( sizeof( maskTs ) );
+		*(ss->maskTexture) = maskTs;
+	} else if ( maskTs.hasMatrix ) {
+		common->Warning( "material '%s' stage %d: mask transform without maskMap", GetName(), numStages - 1 );
 	}
 }
 

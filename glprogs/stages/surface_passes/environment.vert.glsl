@@ -22,6 +22,10 @@ uniform vec3 u_globalViewOrigin;
 uniform mat4 u_modelMatrix;
 uniform mat4 u_bumpMatrix;
 
+// optional mask texture ("maskMap" stage keyword) with its own transform
+uniform int u_maskEnabled;
+uniform mat4 u_maskTextureMatrix;
+
 in vec4 attr_Position;
 in vec2 attr_TexCoord;
 in vec3 attr_Tangent;
@@ -31,6 +35,7 @@ in vec3 attr_Normal;
 out vec2 var_TexCoord;
 out vec3 var_ToEyeWorld;
 out mat3 var_TangentToWorldMatrix;
+out vec4 var_MaskTexCoord;
 
 void main() {
 	gl_Position = objectPosToClip(attr_Position, u_modelViewMatrix, u_projectionMatrix);
@@ -45,4 +50,9 @@ void main() {
 	var_TangentToWorldMatrix = mat3(u_modelMatrix) * tangentToLocalMatrix;
 
 	var_TexCoord = (u_bumpMatrix * vec4(attr_TexCoord, 0, 1)).xy;
+
+	var_MaskTexCoord = vec4(0, 0, 0, 1);
+	if (u_maskEnabled != 0) {
+		var_MaskTexCoord = u_maskTextureMatrix * vec4(attr_TexCoord, 0, 1);
+	}
 }

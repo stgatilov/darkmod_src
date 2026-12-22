@@ -23,9 +23,16 @@ uniform vec4 u_constant;
 uniform vec4 u_fresnel;
 uniform bool u_tonemapOutputColor;
 
+// optional mask texture ("maskMap" stage keyword):
+// output alpha = mask alpha * stage alpha, for masking with "blend gl_src_alpha, ..."
+uniform int u_maskEnabled;
+uniform float u_maskAlpha;
+uniform sampler2D u_maskTexture;
+
 in vec2 var_TexCoord;
 in vec3 var_ToEyeWorld;
 in mat3 var_TangentToWorldMatrix;
+in vec4 var_MaskTexCoord;
 
 out vec4 FragColor;
 
@@ -50,4 +57,8 @@ void main() {
 		reflectedColor.rgb = reflectedColor.rgb / (vec3(1.0) + reflectedColor.rgb);
 	}
 	FragColor = reflectedColor;
+
+	if (u_maskEnabled != 0) {
+		FragColor.a = textureProj(u_maskTexture, var_MaskTexCoord).a * u_maskAlpha;
+	}
 }

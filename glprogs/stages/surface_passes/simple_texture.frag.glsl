@@ -20,8 +20,14 @@ uniform int u_texgen;
 uniform sampler2D u_texture;
 uniform samplerCube u_cubemap;
 
+// optional mask texture ("maskMap" stage keyword):
+// output alpha = mask alpha * stage alpha, for masking with "blend gl_src_alpha, ..."
+uniform int u_maskEnabled;
+uniform sampler2D u_maskTexture;
+
 in vec4 var_TexCoord;
 in vec4 var_Color;
+in vec4 var_MaskTexCoord;
 
 out vec4 FragColor;
 
@@ -35,5 +41,9 @@ void main() {
 	}
 	else if (u_texgen == TEXGEN_CUBEMAP) {
 		FragColor = texture(u_cubemap, var_TexCoord.xyz);
+	}
+
+	if (u_maskEnabled != 0) {
+		FragColor.a = textureProj(u_maskTexture, var_MaskTexCoord).a * var_Color.a;
 	}
 }
