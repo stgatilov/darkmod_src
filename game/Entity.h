@@ -639,8 +639,8 @@ public:
 	idEntity *				GetTeamMaster( void ) const { return teamMaster; }
 	idEntity *				GetNextTeamEntity( void ) const { return teamChain; }
 	/**
-	* TDM: Get a list of bound team members lower down on the chain than this one
-	* Populates the list in the argument argument with entity pointers
+	* TDM: Get all descendants bound to this entity, in team-chain order.
+	* Populates the list in the argument with entity pointers.
 	**/
 	void					GetTeamChildren( idList<idEntity *> *list );
 	void					ConvertLocalToWorldTransform( idVec3 &offset, idMat3 &axis );

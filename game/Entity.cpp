@@ -11297,17 +11297,16 @@ const bool idEntity::CanBePickedUp()
 
 void idEntity::GetTeamChildren( idList<idEntity *> *list )
 {
-	// ishtvan: TODO: I think this is WRONG and can go up and across the team hierarchy when called on bind children
-	// It only works as advertised when called on bindmasters.
-	// grayman - ABSOLUTELY!!! This routine can wrongly tell you that your brothers and sisters are your children.
-
-	idEntity *NextEnt = NULL;
-	
 	list->Clear();
-	for( NextEnt = GetNextTeamEntity(); NextEnt != NULL; NextEnt = NextEnt->GetNextTeamEntity() )
+
+	// The team chain is a preorder traversal of the bind hierarchy. All
+	// descendants of this entity are therefore contiguous after it.
+	for ( idEntity *ent = GetNextTeamEntity(); ent != NULL; ent = ent->GetNextTeamEntity() )
 	{
-		if( NextEnt != this )
-			list->Append( NextEnt );
+		if ( !ent->IsBoundTo( this ) )
+			break;
+
+		list->Append( ent );
 	}
 }
 
