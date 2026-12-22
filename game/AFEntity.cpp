@@ -1011,7 +1011,7 @@ root body, and the AF can translate through its constraints.
 */
 void idAFEntity_Base::UpdateSlidingSounds( void )
 {
-	if ( !m_bIsDragged || IsHidden() || !IsActiveAF() )
+	if ( !m_bIsDragged || IsHidden() )
 	{
 		if ( m_bSlidingSoundPlaying )
 		{
@@ -1043,8 +1043,7 @@ void idAFEntity_Base::UpdateSlidingSounds( void )
 	{
 		if ( !m_bSlidingSoundPlaying )
 		{
-			StartSound( "snd_sliding", SND_CHANNEL_BODY3, 0, false, NULL );
-			m_bSlidingSoundPlaying = true;
+			m_bSlidingSoundPlaying = StartSound( "snd_sliding", SND_CHANNEL_BODY3, 0, false, NULL );
 		}
 	}
 	else if ( m_bSlidingSoundPlaying )
