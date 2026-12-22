@@ -7607,7 +7607,8 @@ int idGameLocal::DoResponseAction(const CStimPtr& stim, const idClip_EntityList 
 			// Only allow a response when the current stim position has a
 			// direct path to the receiver. In particular, this prevents a
 			// falling water stim from dousing lights through floors or walls.
-			if ( stim->m_StimTypeId == ST_WATER )
+			// Also prevent fire stims from passing
+			if ( stim->m_StimTypeId == ST_WATER || stim->m_StimTypeId == ST_FIRE )
 			{
 				trace_t waterTrace;
 				clip.TracePoint( waterTrace, stimOrigin, entitySpot, MASK_SOLID, originator );
