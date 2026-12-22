@@ -11297,17 +11297,13 @@ const bool idEntity::CanBePickedUp()
 
 void idEntity::GetTeamChildren( idList<idEntity *> *list )
 {
-	list->Clear();
+    list->Clear();
 
-	// The team chain is a preorder traversal of the bind hierarchy. All
-	// descendants of this entity are therefore contiguous after it.
-	for ( idEntity *ent = GetNextTeamEntity(); ent != NULL; ent = ent->GetNextTeamEntity() )
-	{
-		if ( !ent->IsBoundTo( this ) )
-			break;
-
-		list->Append( ent );
-	}
+    for ( idEntity *ent = GetNextTeamEntity(); ent != NULL; ent = ent->GetNextTeamEntity() )
+    {
+        if ( ent->IsBoundTo( this ) )
+            list->Append( ent );
+    }
 }
 
 void idEntity::Event_GetBindMaster( void )
