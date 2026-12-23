@@ -1811,6 +1811,10 @@ void idProgram::FinishCompilation( void ) {
 	top_defs		= varDefs.Num();
 	top_files		= fileList.Num();
 
+	// Startup scripts are part of the permanent baseline program.  Savegames
+	// only need to remember map/mission scripts compiled after Startup().
+	compileRoots.Clear();
+
 	variableDefaults.SetNum(variables.Num(), false);
 	memcpy(variableDefaults.Ptr(), variables.Ptr(), variables.Num());
 }
@@ -1943,6 +1947,10 @@ void idProgram::CompileFile( const char *filename ) {
 		gameLocal.Error( "Couldn't load %s\n", filename );
 	}
 
+	// Remember only explicit compilation roots.  fileList also contains
+	// transitively included files (and synthetic wildcard-include sources),
+	// which must not be compiled independently when restoring a savegame.
+	compileRoots.Append( filename );
 	result = CompileText( filename, src, false );
 
 	fileSystem->FreeFile( src );
@@ -1989,6 +1997,7 @@ void idProgram::FreeData( void ) {
 
 	filename.ClearFree();
 	fileList.ClearFree();
+	compileRoots.Clear();
 	statements.Clear();
 	functions.Clear();
 	assert(statements.NumAllocated() == MAX_STATEMENTS);
@@ -2153,12 +2162,12 @@ idProgram::Save
 */
 void idProgram::Save( idSaveGame *savefile ) const {
 	int i;
-	int currentFileNum = top_files;
 
-	savefile->WriteInt( (fileList.Num() - currentFileNum) );
-	while ( currentFileNum < fileList.Num() ) {
-		savefile->WriteString( fileList[ currentFileNum ] );
-		currentFileNum++;
+	// Serialize explicit compilation roots, not every source file encountered
+	// by the preprocessor.  Includes are reconstructed by compiling their root.
+	savefile->WriteInt( compileRoots.Num() );
+	for ( i = 0; i < compileRoots.Num(); i++ ) {
+		savefile->WriteString( compileRoots[i] );
 	}
 
 	for ( i = 0; i < variableDefaults.Num(); i++ ) {
@@ -2190,6 +2199,7 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	idStr scriptname;
 
 	savefile->ReadInt( num );
+	compileRoots.Clear();
 	for ( i = 0; i < num; i++ ) {
 		savefile->ReadString( scriptname );
 		CompileFile( scriptname );
@@ -2306,6 +2316,7 @@ void idProgram::Restart( void ) {
 	assert(statements.NumAllocated() == MAX_STATEMENTS);
 
 	fileList.SetNum( top_files, false );
+	compileRoots.Clear();
 	filename.Clear();
 	
 	// reset the variables to their default values

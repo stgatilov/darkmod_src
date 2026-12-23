@@ -424,6 +424,7 @@ single idProgram.
 class idProgram {
 private:
 	idStrList									fileList;
+	idList<idStr>								compileRoots;	// Files explicitly passed to CompileFile (not transitive includes)
 	idStr 										filename;
 	int											filenum;
 
