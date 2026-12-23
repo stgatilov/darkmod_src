@@ -903,14 +903,21 @@ void R_FreeEntityDefDerivedData( idRenderEntityLocal *def, bool keepDecals, bool
 		def->firstInteraction->UnlinkAndFree();
 	}
 
-	// clear the dynamic model if present
-	if ( def->dynamicModel ) {
-		def->dynamicModel = NULL;
+	// Clear the active model pointer. Cached snapshots/variants may be kept
+	// across same-model entity updates and are validated by their cache keys.
+	def->dynamicModel = NULL;
 
-		if ( !keepCachedDynamicModel ) {
-			delete def->cachedDynamicModel;
-			def->cachedDynamicModel = NULL;
-		}
+	if ( !keepCachedDynamicModel ) {
+		delete def->cachedDynamicModel;
+		def->cachedDynamicModel = NULL;
+
+		delete def->cachedSkinModel;
+		def->cachedSkinModel = NULL;
+		def->cachedSkinSource = NULL;
+		def->cachedSkinSourceVersion = -1;
+		def->cachedSkin = NULL;
+		def->cachedSkinShader = NULL;
+		def->cachedSkinModelValid = false;
 	}
 
 	if ( !keepDecals ) {

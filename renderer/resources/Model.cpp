@@ -42,6 +42,7 @@ idRenderModelStatic::idRenderModelStatic() {
 	lastModifiedFrame = 0;
 	lastArchivedFrame = 0;
 	overlaysAdded = 0;
+	numOriginalSurfaces = 0;
 	shadowHull = NULL;
 	isStaticWorldModel = false;
 	defaulted = false;
@@ -609,6 +610,68 @@ Extends the bounds of deformed surfaces so they don't cull incorrectly at screen
 ================
 */
 void idRenderModelStatic::FinishSurfaces() {
+	FinishSurfacesForSkin( NULL, NULL );
+}
+
+/*
+================
+idRenderModelStatic::NeedsSkinVariant
+================
+*/
+bool idRenderModelStatic::NeedsSkinVariant( const idDeclSkin *skin, const idMaterial *customShader ) const {
+	if ( !skin && !customShader ) {
+		return false;
+	}
+
+	const int count = numOriginalSurfaces ? numOriginalSurfaces : surfaces.Num() - overlaysAdded;
+	for ( int i = 0; i < count; i++ ) {
+		const modelSurface_t &surf = surfaces[i];
+		if ( !surf.material ) {
+			continue;
+		}
+		const idMaterial *mapped = R_RemapShaderBySkinForRender( surf.material, skin, customShader );
+		const bool mappedNeedsBackSides = mapped && mapped->ShouldCreateBackSides();
+		if ( mappedNeedsBackSides != surf.material->ShouldCreateBackSides() ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/*
+================
+idRenderModelStatic::CreateSkinVariant
+================
+*/
+idRenderModelStatic *idRenderModelStatic::CreateSkinVariant( const idDeclSkin *skin, const idMaterial *customShader ) const {
+	if ( !NeedsSkinVariant( skin, customShader ) ) {
+		return NULL;
+	}
+
+	idRenderModelStatic *variant = new idRenderModelStatic;
+	variant->InitEmpty( name.c_str() );
+
+	const int count = numOriginalSurfaces ? numOriginalSurfaces : surfaces.Num() - overlaysAdded;
+	for ( int i = 0; i < count; i++ ) {
+		modelSurface_t surf = surfaces[i];
+		if ( !surf.geometry ) {
+			continue;
+		}
+		surf.geometry = R_CopyStaticTriSurf( surf.geometry );
+		variant->AddSurface( surf );
+	}
+
+	variant->FinishSurfacesForSkin( skin, customShader );
+	return variant;
+}
+
+/*
+================
+idRenderModelStatic::FinishSurfacesForSkin
+================
+*/
+void idRenderModelStatic::FinishSurfacesForSkin( const idDeclSkin *skin, const idMaterial *customShader ) {
 	TRACE_CPU_SCOPE("FinishSurfaces");
 
 	int			i;
@@ -619,6 +682,7 @@ void idRenderModelStatic::FinishSurfaces() {
 	// make sure we don't have a huge bounds even if we don't finish everything
 	bounds.Zero();
 
+	numOriginalSurfaces = surfaces.Num();
 	if ( surfaces.Num() == 0 ) {
 		return;
 	}
@@ -641,10 +705,10 @@ void idRenderModelStatic::FinishSurfaces() {
 	totalIndexes = 0;
 
 	// decide if we are going to merge all the surfaces into one shadower
-	int	numOriginalSurfaces = surfaces.Num();
+	const int originalSurfaceCount = numOriginalSurfaces;
 
 	// make sure there aren't any NULL shaders or geometry
-	for ( i = 0 ; i < numOriginalSurfaces ; i++ ) {
+	for ( i = 0 ; i < originalSurfaceCount ; i++ ) {
 		const modelSurface_t	*surf = &surfaces[i];
 
 		if ( surf->geometry == NULL || surf->material == NULL ) {
@@ -663,10 +727,11 @@ void idRenderModelStatic::FinishSurfaces() {
 	// It is better to create completely separate surfaces, rather than
 	// add vertexes and indexes to the existing surface, because the
 	// tangent generation wouldn't like the acute shared edges
-	for ( i = 0 ; i < numOriginalSurfaces ; i++ ) {
+	for ( i = 0 ; i < originalSurfaceCount ; i++ ) {
 		const modelSurface_t	*surf = &surfaces[i];
 
-		if ( surf->material->ShouldCreateBackSides() ) {
+		const idMaterial *renderMaterial = R_RemapShaderBySkinForRender( surf->material, skin, customShader );
+		if ( renderMaterial && renderMaterial->ShouldCreateBackSides() ) {
 			srfTriangles_t *newTri;
 
 			newTri = R_CopyStaticTriSurf( surf->geometry );
@@ -2393,6 +2458,7 @@ void idRenderModelStatic::PurgeModel() {
 		}
 	}
 	surfaces.ClearFree();
+	numOriginalSurfaces = 0;
 
 	purged = true;
 }
@@ -2774,6 +2840,6 @@ idVec3 idRenderModelStatic::GetSamplePosition( const struct renderEntity_s *ent,
 
 const idMaterial *idRenderModelStatic::GetSampleMaterial( const struct renderEntity_s *ent, const samplePointOnModel_t &sample ) const {
 	const idMaterial *material = surfaces[sample.surfaceIndex].material;
-	material = R_RemapShaderBySkin( material, ent->customSkin, ent->customShader );
+	material = R_RemapShaderBySkinForRender( material, ent->customSkin, ent->customShader );
 	return material;
 }

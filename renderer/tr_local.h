@@ -21,6 +21,8 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #include "renderer/resources/Image.h"
 
 class idRenderWorldLocal;
+class idDeclSkin;
+class idMaterial;
 
 const int FALLOFF_TEXTURE_SIZE =	64;
 
@@ -349,6 +351,14 @@ public:
 	int						dynamicModelFrameCount;		// continuously animating dynamic models will recreate
 	// dynamicModel if this doesn't == tr.viewCount
 	idRenderModel 			*cachedDynamicModel;
+
+	// Per-entity static-model variant when skin remapping changes generated backside geometry.
+	idRenderModel 			*cachedSkinModel;
+	const idRenderModel 	*cachedSkinSource;
+	int					cachedSkinSourceVersion;
+	const idDeclSkin 		*cachedSkin;
+	const idMaterial 		*cachedSkinShader;
+	bool					cachedSkinModelValid;
 
 	idBounds				referenceBounds;			// the local bounds used to place entityRefs, either from parms or a model
 	// axis aligned bounding box in world space, derived from refernceBounds and
@@ -737,8 +747,9 @@ void R_IssueRenderCommands( frameData_t *frameData, bool swapBuffers );
 // this allows a global override of all materials
 bool R_GlobalShaderOverride( const idMaterial **shader );
 
-// this does various checks before calling the idDeclSkin
+// Skin remapping, with the original nodraw-surface restriction.
 const idMaterial *R_RemapShaderBySkin( const idMaterial *shader, const idDeclSkin *customSkin, const idMaterial *customShader );
+const idMaterial *R_RemapShaderBySkinForRender( const idMaterial *shader, const idDeclSkin *customSkin, const idMaterial *customShader );
 
 
 //====================================================

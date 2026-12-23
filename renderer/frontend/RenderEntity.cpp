@@ -31,6 +31,12 @@ idRenderEntityLocal::idRenderEntityLocal() {
 	dynamicModel			= NULL;
 	dynamicModelFrameCount	= 0;
 	cachedDynamicModel		= NULL;
+	cachedSkinModel		= NULL;
+	cachedSkinSource		= NULL;
+	cachedSkinSourceVersion	= -1;
+	cachedSkin			= NULL;
+	cachedSkinShader		= NULL;
+	cachedSkinModelValid	= false;
 	referenceBounds			= bounds_zero;
 	globalReferenceBounds	= bounds_zero; //anon
 	viewCount = 0;

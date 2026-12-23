@@ -1401,7 +1401,7 @@ guiPoint_t	idRenderWorldLocal::GuiTrace( qhandle_t entityHandle, const idVec3 st
 			continue;
 		}
 
-		shader = R_RemapShaderBySkin( surf->shader, def->parms.customSkin, def->parms.customShader );
+		shader = R_RemapShaderBySkinForRender( surf->shader, def->parms.customSkin, def->parms.customShader );
 		if ( !shader ) {
 			continue;
 		}
@@ -1605,7 +1605,7 @@ bool idRenderWorldLocal::TraceAll( modelTrace_t &trace, const idVec3 &start, con
 			for ( int s = 0; s < model->NumSurfaces(); s++ ) {
 				const modelSurface_t *surf = model->Surface( s );
 
-				const idMaterial *material = R_RemapShaderBySkin( surf->material, def->parms.customSkin, def->parms.customShader );
+				const idMaterial *material = R_RemapShaderBySkinForRender( surf->material, def->parms.customSkin, def->parms.customShader );
 
 				// if no geometry or no shader
 				if ( !surf->geometry || !material )
@@ -2887,6 +2887,47 @@ const idMaterial *R_RemapShaderBySkin( const idMaterial *shader, const idDeclSki
 		common->Warning("Skin CustomShader. Please report this.");
 		// this is sort of a hack, but cause deformed surfaces to map to empty surfaces,
 		// so the item highlight overlay doesn't highlight the autosprite surface
+		if ( shader->Deform() ) {
+			return NULL;
+		}
+		return customShader;
+	}
+
+	return mapped;
+}
+
+/*
+===============
+R_RemapShaderBySkinForRender
+
+Render-only variant of the skin remapper. Ordinary nodraw surfaces may be
+made visible by a skin. Keep explicitly tagged collision geometry hidden,
+so collision hulls remain render-invisible. Collision-model construction
+continues to use idDeclSkin::RemapShaderBySkin directly (see #4232).
+===============
+*/
+const idMaterial *R_RemapShaderBySkinForRender( const idMaterial *shader, const idDeclSkin *skin, const idMaterial *customShader ) {
+	if ( !shader || !skin ) {
+		return shader;
+	}
+
+	const idMaterial *mapped = skin->RemapShaderBySkin( shader );
+	if ( !mapped ) {
+		return NULL;
+	}
+	if ( !shader->IsDrawn() &&
+		( ( shader->GetSurfaceFlags() | mapped->GetSurfaceFlags() ) & SURF_COLLISION ) ) {
+		return shader;
+	}
+
+	// Preserve the existing custom-shader behavior: it only overrides
+	// surfaces that were originally drawable.
+	if ( !shader->IsDrawn() ) {
+		return mapped;
+	}
+
+	if ( customShader ) {
+		common->Warning("Skin CustomShader. Please report this.");
 		if ( shader->Deform() ) {
 			return NULL;
 		}

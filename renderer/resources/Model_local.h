@@ -24,6 +24,9 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 ===============================================================================
 */
 
+class idDeclSkin;
+class idMaterial;
+
 class idRenderModelStatic : public idRenderModel {
 public:
 	// the inherited public interface
@@ -44,6 +47,8 @@ public:
 	virtual void				InitEmpty( const char *name ) override;
 	virtual void				AddSurface( modelSurface_t surface ) override;
 	virtual void				FinishSurfaces() override;
+	bool					NeedsSkinVariant( const idDeclSkin *skin, const idMaterial *customShader ) const;
+	idRenderModelStatic *	CreateSkinVariant( const idDeclSkin *skin, const idMaterial *customShader ) const;
 	virtual void				FreeVertexCache() override;
 	virtual const char *		Name() const override;
 	virtual void				Print() const override;
@@ -78,6 +83,7 @@ public:
 	virtual const idMaterial *	GetSampleMaterial( const struct renderEntity_s *ent, const samplePointOnModel_t &sample ) const override;
 
 	void						MakeDefaultModel();
+	void				FinishSurfacesForSkin( const idDeclSkin *skin, const idMaterial *customShader );
 	
 	bool						LoadOBJ( const char *fileName );
 	bool						LoadASE( const char *fileName );
@@ -99,6 +105,7 @@ public:
 
 public:
 	idList<modelSurface_t>		surfaces;
+	int						numOriginalSurfaces;	// before generated backside surfaces and overlays
 	idBounds					bounds;
 	int							overlaysAdded;
 

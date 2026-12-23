@@ -1088,7 +1088,7 @@ void idInteraction::CreateInteraction( const idRenderModel *model ) {
 
 		// determine the shader for this surface, possibly by skinning
 		shader = surf->material;
-		shader = R_RemapShaderBySkin( shader, entityDef->parms.customSkin, entityDef->parms.customShader );
+		shader = R_RemapShaderBySkinForRender( shader, entityDef->parms.customSkin, entityDef->parms.customShader );
 
 		if ( !shader ) {
 			continue;

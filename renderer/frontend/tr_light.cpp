@@ -1180,6 +1180,44 @@ idRenderModel *R_EntityDefDynamicModel( idRenderEntityLocal *def ) {
 	else if ( model->IsDynamicModel() == DM_STATIC ) {
 		def->dynamicModel = NULL;
 		def->dynamicModelFrameCount = 0;
+
+		idRenderModelStatic *staticModel = dynamic_cast<idRenderModelStatic *>( model );
+		if ( staticModel && staticModel->IsReloadable() && !staticModel->IsStaticWorldModel() && !staticModel->IsDefaultModel() && ( def->parms.customSkin || def->parms.customShader ) ) {
+			const int sourceVersion = model->GetLoadVersion();
+			const bool cacheMatches = def->cachedSkinModelValid &&
+				def->cachedSkinSource == model &&
+				def->cachedSkinSourceVersion == sourceVersion &&
+				def->cachedSkin == def->parms.customSkin &&
+				def->cachedSkinShader == def->parms.customShader;
+
+			if ( !cacheMatches ) {
+				delete def->cachedSkinModel;
+				def->cachedSkinModel = NULL;
+				def->cachedSkinSource = model;
+				def->cachedSkinSourceVersion = sourceVersion;
+				def->cachedSkin = def->parms.customSkin;
+				def->cachedSkinShader = def->parms.customShader;
+				def->cachedSkinModelValid = true;
+
+				if ( staticModel->NeedsSkinVariant( def->parms.customSkin, def->parms.customShader ) ) {
+					def->cachedSkinModel = staticModel->CreateSkinVariant( def->parms.customSkin, def->parms.customShader );
+				}
+			}
+
+			if ( def->cachedSkinModel ) {
+				def->dynamicModel = def->cachedSkinModel;
+				return def->dynamicModel;
+			}
+		} else if ( def->cachedSkinModel || def->cachedSkinModelValid ) {
+			delete def->cachedSkinModel;
+			def->cachedSkinModel = NULL;
+			def->cachedSkinSource = NULL;
+			def->cachedSkinSourceVersion = -1;
+			def->cachedSkin = NULL;
+			def->cachedSkinShader = NULL;
+			def->cachedSkinModelValid = false;
+		}
+
 		return model;
 	}
 
@@ -1448,7 +1486,7 @@ static void R_AddAmbientDrawsurfs( viewEntity_t *vEntity ) {
 			continue;
 		}
 		shader = surf->material;
-		shader = R_RemapShaderBySkin( shader, def.parms.customSkin, def.parms.customShader );
+		shader = R_RemapShaderBySkinForRender( shader, def.parms.customSkin, def.parms.customShader );
 
 		R_GlobalShaderOverride( &shader );
 

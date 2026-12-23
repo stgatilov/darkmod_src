@@ -122,7 +122,7 @@ void idOverlayOnRenderModel::CreateOverlay( const idRenderModel *model, const id
 			continue;
 		}
 
-		const idMaterial* shader = R_RemapShaderBySkin( surf->material, customSkin, customShader ); // SteveL #3844
+		const idMaterial* shader = R_RemapShaderBySkinForRender( surf->material, customSkin, customShader ); // SteveL #3844
 		
 		// some surfaces can explicitly disallow overlays
 		if ( !shader->AllowOverlays() ) {

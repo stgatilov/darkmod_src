@@ -834,7 +834,7 @@ idRenderModel *idRenderModelMD5::InstantiateDynamicModel( const struct renderEnt
 		// FIXME: may have to still deform clipping hulls
 		const idMaterial *shader = mesh->shader;
 		
-		shader = R_RemapShaderBySkin( shader, ent->customSkin, ent->customShader );
+		shader = R_RemapShaderBySkinForRender( shader, ent->customSkin, ent->customShader );
 		
 		if ( !shader || ( !shader->IsDrawn() && !shader->SurfaceCastsShadow() ) ) {
 			staticModel->DeleteSurfaceWithId( i );
@@ -1022,7 +1022,7 @@ idRenderModelMD5::GetSampleMaterial
 */
 const idMaterial *idRenderModelMD5::GetSampleMaterial( const struct renderEntity_s *ent, const samplePointOnModel_t &sample ) const {
 	const idMaterial *material = meshes[sample.surfaceIndex].shader;
-	material = R_RemapShaderBySkin( material, ent->customSkin, ent->customShader );
+	material = R_RemapShaderBySkinForRender( material, ent->customSkin, ent->customShader );
 	return material;
 }
 
