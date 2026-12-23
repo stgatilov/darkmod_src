@@ -127,6 +127,7 @@ public :
 	virtual void			ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	virtual bool			ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void					MineExplode( int entityNumber ); // grayman #2478
+	void					DisableMineInWater();
 	bool					IsMine();	// grayman #2478
 	bool					IsArmed();	// grayman #2906
 	bool					DetonateOnWater(); // grayman #1104

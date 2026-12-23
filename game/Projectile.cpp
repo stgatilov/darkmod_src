@@ -578,11 +578,48 @@ float idProjectile::AngleAdjust(float angle)
 
 /*
 ================
+idProjectile::DisableMineInWater
+
+Permanently disable a mine as soon as its rigid body enters a liquid.
+The mine remains a physical object, but cannot arm, trigger, or explode.
+================
+*/
+void idProjectile::DisableMineInWater()
+{
+#ifdef MOD_WATERPHYSICS
+	if ( !IsMine() || GetPhysics()->GetWater() == NULL )
+	{
+		return;
+	}
+
+	if ( state == INACTIVE || state == EXPLODED || state == FIZZLED )
+	{
+		return;
+	}
+
+	// The activation event may still be pending if the mine entered water
+	// during its arming delay. Cancel it so the mine cannot arm later.
+	CancelEvents( &EV_ActivateProjectile );
+
+	state = INACTIVE;
+	BecomeInactive( TH_ARMED );
+	StopSound( SND_CHANNEL_BODY, false );
+	fl.takedamage = false;
+	SetFrobable( false );
+#endif
+}
+
+/*
+================
 idProjectile::Think
 ================
 */
 
 void idProjectile::Think( void ) {
+	// A mine that enters liquid is permanently disabled. Check both before
+	// and after running physics: the water association is updated by physics.
+	DisableMineInWater();
+
 	if ( thinkFlags & TH_THINK ) {
 		if ( thrust && ( gameLocal.time < thrust_end ) ) {
 			// evaluate force
@@ -650,6 +687,9 @@ void idProjectile::Think( void ) {
 
 	// run physics
 	RunPhysics();
+
+	// RunPhysics may have just registered a water contact this frame.
+	DisableMineInWater();
 
 	Present();
 
