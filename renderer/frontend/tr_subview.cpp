@@ -676,6 +676,13 @@ bool R_Lightgem_Render() {
 	renderEntity_t* lgent = lg->GetRenderEntity();
 
 	auto player = gameLocal.GetLocalPlayer();
+	// A peek view moves the parent camera into another portal area. The lightgem
+	// is still rendered at the player's real position, so use the eye position
+	// saved when peeking began as its portal-area origin as well.
+	if ( player->usePeekView ) {
+		parms.initialViewAreaOrigin = player->normalViewOrigin;
+	}
+
 	// don't render lightgem If player is hidden (i.e the whole player entity is actually hidden)
 	if ( player->GetModelDefHandle() == -1 ) {
 		return false;
