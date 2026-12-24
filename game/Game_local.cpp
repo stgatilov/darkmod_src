@@ -7610,35 +7610,15 @@ int idGameLocal::DoResponseAction(const CStimPtr& stim, const idClip_EntityList 
 			// Also prevent fire stims from passing
 			if ( stim->m_StimTypeId == ST_WATER || stim->m_StimTypeId == ST_FIRE )
 			{
-				trace_t waterTrace;
-				clip.TracePoint( waterTrace, stimOrigin, entitySpot, MASK_SOLID, originator );
+				trace_t stimTrace;
+				clip.TracePoint( stimTrace, stimOrigin, entitySpot, MASK_SOLID, originator );
 
-				// Match the flame-dousing LOS logic above: a light may be bound
-				// to a holder, and that holder's collision model is part of the
-				// flame assembly rather than an intervening obstacle. Use the
-				// actual bind relationship instead of a distance-based guess.
-				if ( waterTrace.fraction < 1.0f &&
-					waterTrace.c.entityNum != ent->entityNumber &&
-					ent->IsType( idLight::Type ) )
-				{
-					idLight* targetLight = static_cast<idLight*>(ent);
-					idEntity* bindMaster = targetLight->GetBindMaster();
-
-					if ( bindMaster && waterTrace.c.entityNum == bindMaster->entityNumber )
-					{
-						// Continue beyond the holder, ignoring only that bound
-						// entity. Unrelated world geometry remains blocking.
-						idVec3 traceDir = entitySpot - stimOrigin;
-						traceDir.Normalize();
-						idVec3 traceStart = waterTrace.endpos + traceDir * 0.5f;
-						clip.TracePoint( waterTrace, traceStart, entitySpot, MASK_SOLID, bindMaster );
-					}
-				}
-
-				if ( waterTrace.fraction < 1.0f &&
-					waterTrace.c.entityNum != ent->entityNumber )
-				{
-					continue; // solid geometry blocks the water
+				// Water and fire stims should be blocked by world geometry, but not by
+				// collision models belonging to lamps or other entities. This keeps
+				// fixtures from occluding their own flame receivers.
+				if ( stimTrace.fraction < 1.0f && stimTrace.c.entityNum == ENTITYNUM_WORLD )
+ 				{
+					continue; // world geometry blocks the stim
 				}
 			}
 
