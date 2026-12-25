@@ -248,7 +248,7 @@ bool idLiquid::Collide( const trace_t &collision, const idVec3 &velocity )
 		// as it breaks the plane of the liquid. Wait a bit before splashing again.
 		if ( gameLocal.time >= e->m_splashtime )
 		{
-			e->m_splashtime = gameLocal.time + 100;
+			e->m_splashtime = gameLocal.time + 600;
 			eMass = e->GetPhysics()->GetMass();
 
 			// pick which splash particle to spawn
