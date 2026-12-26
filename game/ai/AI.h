@@ -1657,6 +1657,10 @@ public: // greebo: Made these public for now, I didn't want to write an accessor
 	**/
 	virtual bool			CheckFOV( const idVec3 &pos ) const override;
 
+	// #6091: keeps a posed head from seeing behind the body
+	bool					IsRearVisionBlocked() const;
+	bool					IsBehindBody( const idVec3 &pos ) const;
+
 	/**
 	* Darkmod enemy tracking: Is an entity shrouded in darkness?
 	* @author: SophisticatedZombie, tels

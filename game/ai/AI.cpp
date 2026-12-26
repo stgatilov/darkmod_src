@@ -12414,7 +12414,56 @@ bool idAI::CheckFOV( const idVec3 &pos ) const
 	// of the horizontal check.
 	float dotVert = idMath::Fabs( lenDeltaH / lenDelta );
 
-	return ( dotHoriz >= m_fovDotHoriz && dotVert >= m_fovDotVert );
+	if ( dotHoriz < m_fovDotHoriz || dotVert < m_fovDotVert )
+	{
+		return false;
+	}
+
+	// #6091: however the head is posed, it can't see behind an idle body
+	return !IsRearVisionBlocked() || !IsBehindBody( pos );
+}
+
+/*
+=====================
+idAI::IsRearVisionBlocked
+
+#6091: deliberately independent of animation names and head turns.
+=====================
+*/
+bool idAI::IsRearVisionBlocked() const
+{
+	if ( AI_KNOCKEDOUT || AI_DEAD )
+	{
+		return false;
+	}
+
+	// "Hardcore" AI Vision (3) keeps the head-driven FOV
+	if ( cv_ai_vision.GetInteger() == 3 )
+	{
+		return false;
+	}
+
+	if ( AI_AlertIndex < ai::ESearching )
+	{
+		return true;
+	}
+
+	// searching AI look around freely, except while playing an idle fidget
+	return AI_AlertIndex == ai::ESearching &&
+		idStr::Cmp( GetAnimState( ANIMCHANNEL_TORSO ), "Torso_CustomIdleAnim" ) == 0;
+}
+
+/*
+=====================
+idAI::IsBehindBody
+
+#6091: behind the plane through the AI's origin, facing the way the body does.
+=====================
+*/
+bool idAI::IsBehindBody( const idVec3 &pos ) const
+{
+	// viewAxis is yaw only, so animation and head pose have no effect on it
+	return viewAxis[0] * ( pos - GetPhysics()->GetOrigin() ) < 0.0f;
 }
 
 /*
@@ -12438,7 +12487,23 @@ void idAI::FOVDebugDraw( bool cones, bool samples )
 
 	gameRenderWorld->DebugAxis( origin, axis );
 
-	if ( cones )
+	if ( cones && IsRearVisionBlocked() )
+	{
+		// #6091: cones can't be clipped, so draw what CheckFOV accepts at head height,
+		// plus the rear limit (red line across the body)
+		idVec3 side = viewAxis[1] * 60.0f;
+		gameRenderWorld->DebugLine( colorRed, origin - side, origin + side );
+
+		for ( int yaw = 0; yaw < 360; yaw += 5 )
+		{
+			idVec3 sample = origin + idAngles( 0, yaw, 0 ).ToForward() * 60.0f;
+			if ( CheckFOV( sample ) )
+			{
+				gameRenderWorld->DebugLine( colorOrange, origin, sample );
+			}
+		}
+	}
+	else if ( cones )
 	{
 		idVec3 coneDir = axis[0];
 
