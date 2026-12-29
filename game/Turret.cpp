@@ -51,12 +51,20 @@ const idEventDef EV_Turret_AttackPosition("attackPosition",
 const idEventDef EV_Turret_DisableManualAttack("disableManualAttack", EventArgs(), 
 	EV_RETURNS_VOID, "Stop attacking the manually specified enemy or position and return to automatic target acquisition mode.");
 
+const idEventDef EV_Turret_On("On", 
+	EventArgs(), EV_RETURNS_VOID, "Switches the turret on.");
+
+const idEventDef EV_Turret_Off("Off", 
+	EventArgs(), EV_RETURNS_VOID, "Switches the turret off.");
+
 CLASS_DECLARATION( idEntity, idTurret )
 	EVENT( EV_Turret_RegisterCams,					idTurret::Event_RegisterCams )
 	EVENT( EV_Turret_GetTurretState,				idTurret::Event_GetTurretState )
 	EVENT( EV_Turret_Attack,						idTurret::Event_Attack )
 	EVENT( EV_Turret_AttackPosition,				idTurret::Event_AttackPosition )
 	EVENT( EV_Turret_DisableManualAttack,			idTurret::Event_DisableManualAttack )
+	EVENT( EV_Turret_On,							idTurret::Event_On)
+	EVENT( EV_Turret_Off,							idTurret::Event_Off)
 	END_CLASS
 
 /*
@@ -298,6 +306,12 @@ void idTurret::UpdateState( void )
 	if( !intact )
 	{
 		newState = STATE_DEAD;
+	}
+
+	// #6761 Amadeus - update if turret is turned off
+	else if (!m_bPower)
+	{
+		newState = STATE_OFF;
 	}
 
 	else if( m_bManualModeEnemy || m_bManualModePosition )
@@ -776,6 +790,9 @@ void idTurret::SetPower( bool newState )
 {
 	m_bPower = newState;
 
+	if ( !intact )
+		return; // #6761 Amadeus - don't let turret turn skin_on if destroyed. Sparks should remain unaffected
+
 	if( newState == true )
 	{
 		Event_SetSkin( spawnArgs.GetString("skin_on", "turret_on") );
@@ -1166,4 +1183,32 @@ idTurret::Event_GetTurretState
 void idTurret::Event_GetTurretState( void )
 {
 	idThread::ReturnFloat( GetTurretState() );
+}
+
+/*
+================
+idTurret::Event_On
+================
+*/
+
+// #6761 Amadeus
+void idTurret::Event_On(void)
+{
+	if (!m_bPower) {
+		Activate(NULL);
+	}
+}
+
+/*
+================
+idTurret::Event_Off
+================
+*/
+
+// #6761 Amadeus
+void idTurret::Event_Off(void)
+{
+	if (m_bPower) {
+		Activate(NULL);
+	}
 }

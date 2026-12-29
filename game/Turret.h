@@ -67,6 +67,8 @@ private:
 	void					Event_Attack( idEntity *e, bool ignoreCollisions );
 	void					Event_AttackPosition( idVec3 &targetPos, bool ignoreCollisions );
 	void					Event_DisableManualAttack( void );
+	void					Event_On( void );	// #6761
+	void					Event_Off( void );	// #6761
 
 	int						state;
 	bool					intact;
