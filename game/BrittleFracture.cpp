@@ -22,6 +22,7 @@ Project: The Dark Mod (http://www.thedarkmod.com/)
 #include "SndProp.h"
 #include "Objectives/MissionData.h"
 #include "StimResponse/StimResponseCollection.h"
+#include "Grabber.h"
 
 const idEventDef EV_UpdateSoundLoss( "_updateSoundLoss", EventArgs(), EV_RETURNS_VOID, "internal" );
 const idEventDef EV_DampenSound( "dampenSound", EventArgs('d', "dampen", "1 = dampened, 0 = not dampened"), EV_RETURNS_VOID, 
@@ -1079,6 +1080,13 @@ void idBrittleFracture::Damage( idEntity *inflictor, idEntity *attacker,
 								const idVec3 &dir, const char *damageDefName, 
 								const float damageScale, const int location, trace_t *tr )
 {
+	// Amadeus #6639 - Don't allow an object held in the player's hand to crack glass
+	idEntity* held = gameLocal.m_Grabber->GetSelected();
+	if (held && inflictor &&
+		(inflictor == held || inflictor->GetBindMaster() == held))	{
+		return;
+	}
+
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location, tr );
 
 	if (tr)
