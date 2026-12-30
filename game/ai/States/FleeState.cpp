@@ -40,6 +40,8 @@ const idStr& FleeState::GetName() const
 
 void FleeState::Init(idAI* owner)
 {
+	const bool wasFleeingEvent = owner->fleeingEvent;
+	const auto wasFleeingFromPerson = owner->fleeingFromPerson;
 	State::Init(owner);
 
 	DM_LOG(LC_AI, LT_INFO)LOGSTRING("%s - FleeState initialised.\r",owner->name.c_str());
@@ -47,7 +49,6 @@ void FleeState::Init(idAI* owner)
 
 	// Shortcut reference
 	Memory& memory = owner->GetMemory();
-	memory.fleeing = true;
 
 	// Fill the subsystems with their tasks
 
@@ -60,18 +61,23 @@ void FleeState::Init(idAI* owner)
 	{
 		gameLocal.m_searchManager->LeaveSearch(owner->m_searchID, owner);
 	}
-
-	if (owner->fleeingFromPerson.GetEntity()) // grayman #3847
-	{
-		owner->TurnToward(owner->fleeingFromPerson.GetEntity()->GetPhysics()->GetOrigin());
-	}
-
+	
 	//if (owner->GetEnemy())
 	//{
 	//	owner->FaceEnemy();
 	//}
 
 	owner->movementSubsystem->ClearTasks();
+	//#6762 Amadeus - set flee values after old FleeTask has finished otherwise AI doesn't flee when told to again
+
+	memory.fleeing = true;
+	owner->fleeingEvent = wasFleeingEvent;
+	owner->fleeingFromPerson = wasFleeingFromPerson;
+
+	if (owner->fleeingFromPerson.GetEntity()) // grayman #3847
+	{
+		owner->TurnToward(owner->fleeingFromPerson.GetEntity()->GetPhysics()->GetOrigin());
+	}
 	owner->movementSubsystem->PushTask(TaskPtr(new WaitTask(1000)));
 	owner->movementSubsystem->QueueTask(FleeTask::CreateInstance());
 

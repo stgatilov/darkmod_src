@@ -746,15 +746,15 @@ void idTurret::RoutEnemies( void )
 	if( routRadius <= 0 )	return;
 
 	//also rout enemies in a radius
-	idAI *newAI = NULL;	
-	for ( newAI = gameLocal.spawnedAI.Next(); newAI != NULL; newAI = newAI->aiNode.Next() )
+	idAI* newAI = NULL;
+	for (newAI = gameLocal.spawnedAI.Next(); newAI != NULL; newAI = newAI->aiNode.Next())
 	{
 		//is this AI close enough to the attacked enemy?
-		if( ( newAI->GetPhysics()->GetOrigin() - ai->GetPhysics()->GetOrigin() ).Length() > routRadius)
+		if ((newAI->GetPhysics()->GetOrigin() - ai->GetPhysics()->GetOrigin()).Length() > routRadius)
 			continue;
 
 		//is this the enemy again?
-		if( newAI == ai )
+		if (newAI == ai)
 			continue;
 
 		//is this an enemy of any security camera?
@@ -762,26 +762,26 @@ void idTurret::RoutEnemies( void )
 
 		for (int i = 0; i < cams.Num(); i++)
 		{
-			idSecurityCamera *cam = static_cast<idSecurityCamera*>( cams[i].GetEntity() );
-			if( !cam )
+			idSecurityCamera* cam = static_cast<idSecurityCamera*>(cams[i].GetEntity());
+			if (!cam)
 				continue;
 
-			if( cam->GetSecurityCameraState() == 3 && gameLocal.m_RelationsManager->GetRelNum( cam->team, newAI->team ) == -1 )
+			if (cam->GetSecurityCameraState() == 3 && gameLocal.m_RelationsManager->GetRelNum(cam->team, newAI->team) == -1)
 				enemyToCams = true;
 		}
 
-		if( !enemyToCams )
+		if (!enemyToCams)
 			continue;
 
 		//check whether rout settings are fulfilled
-		if( rout == 1 || ( rout == 2 && !newAI->GetEnemy() ) )
-		{
-			ai->fleeingEvent = true;
-			ai->fleeingFrom = GetPhysics()->GetOrigin();
-			ai->emitFleeBarks = true;
+		// #6762 Amadeus - changed from ai to newAI to ensure correct fleeing when targeted by turret or close enough to the action
+		if (rout == 1 || (rout == 2 && !newAI->GetEnemy()))	{
+			newAI->fleeingEvent = true;
+			newAI->fleeingFrom = GetPhysics()->GetOrigin();
+			newAI->emitFleeBarks = true;
 
-			if ( !ai->GetMemory().fleeing ) // grayman #3847 - only flee if not already fleeing
-				ai->GetMind()->SwitchState("Flee");
+			if (!newAI->GetMemory().fleeing) // grayman #3847 - only flee if not already fleeing
+				newAI->GetMind()->SwitchState("Flee");
 		}
 	}
 }
@@ -793,15 +793,13 @@ void idTurret::SetPower( bool newState )
 	if ( !intact )
 		return; // #6761 Amadeus - don't let turret turn skin_on if destroyed. Sparks should remain unaffected
 
-	if( newState == true )
-	{
+	if( newState == true )	{
 		Event_SetSkin( spawnArgs.GetString("skin_on", "turret_on") );
 		StartSound( "snd_stationary", 7, 0, false, NULL );	//idle sound
 		nextAttackCheck = 0;
 		BecomeActive(TH_THINK);
 	}
-	else
-	{
+	else	{
 		Event_SetSkin( spawnArgs.GetString("skin_off", "turret_off") );
 		StopSound(7, false);	//idle sound
 		BecomeInactive(TH_THINK);
@@ -809,8 +807,7 @@ void idTurret::SetPower( bool newState )
 		UpdateState();
 	}
 
-	if ( cameraDisplay.GetEntity() )
-	{
+	if ( cameraDisplay.GetEntity() )	{
 		if ( m_bPower )
 			cameraDisplay.GetEntity()->Show();
 		else
