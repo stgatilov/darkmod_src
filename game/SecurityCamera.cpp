@@ -162,6 +162,7 @@ void idSecurityCamera::Save( idSaveGame *savefile ) const {
 	spotLight.Save(savefile);
 	sparks.Save(savefile);
 	cameraDisplay.Save(savefile);
+	savefile->WriteString(screenMaterial);								   
 	enemy.Save(savefile);
 
 	int i;
@@ -266,6 +267,11 @@ void idSecurityCamera::Restore( idRestoreGame *savefile ) {
 	spotLight.Restore(savefile);
 	sparks.Restore(savefile);
 	cameraDisplay.Restore(savefile);
+	savefile->ReadString(screenMaterial);
+	if ( !screenMaterial.IsEmpty() )	{
+		SetScreenMaterial( "mtr_cameradisplay_off", false );		// amadeus #6760
+		SetScreenMaterial( "mtr_cameradisplay_destroyed", false );  // amadeus #6760
+	}								  
 	enemy.Restore(savefile);
 
 	int num, i;
@@ -302,6 +308,11 @@ void idSecurityCamera::Restore( idRestoreGame *savefile ) {
 	savefile->ReadVec3(colorSweeping);
 	savefile->ReadVec3(colorSighted);
 	savefile->ReadVec3(colorAlerted);
+	const char *destroyed = spawnArgs.GetString( "mtr_cameradisplay_destroyed", "" );  // amadeus #6760
+	if ( destroyed[0] )
+	{
+		declManager->FindMaterial( destroyed );
+	}																		 
 }
 
 /*
@@ -554,6 +565,83 @@ void idSecurityCamera::PostSpawn()
 
 /*
 ================
+idSecurityCamera::SetScreenMaterial - replace camera display with material if camera is destroyed or turned off
+================
+*/
+
+// amadeus #6760 - allow mappers to define material for camera monitors when camera is off or destroyed
+
+void idSecurityCamera::SetScreenMaterial( const char *spawnArg, bool updateScreen )	{
+	idEntity *display = updateScreen ? cameraDisplay.GetEntity() : NULL;
+	idStr material = spawnArgs.GetString( spawnArg, "" );
+
+	// find which camera material is being used
+	if ( screenMaterial.IsEmpty() && display && display->GetRenderEntity()->hModel )	{
+		idRenderModel *model = display->GetRenderEntity()->hModel;
+		const idDeclSkin *current = display->GetSkin();
+
+		for ( int i = 0 ; i < model->NumSurfaces() ; i++ )	{
+			const idMaterial *base = model->Surface( i )->material;
+			const idMaterial *shown = current ? current->RemapShaderBySkin( base ) : base;
+
+			for ( int j = 0 ; shown && j < shown->GetNumStages() ; j++ )	{
+				if ( shown->GetStage( j )->texture.dynamic == DI_REMOTE_RENDER )	{
+					screenMaterial = base->GetName();
+				}
+			}
+		}
+	}
+
+	if ( material.IsEmpty() || screenMaterial.IsEmpty() )	{
+		if ( display )	{
+			display->Hide();	// if there is nothing to show, use old behavior
+		}
+		return;
+	}
+
+	// make skin that swaps camera screen material
+	idStr skinName = va( "securitycamera_screen/%s/%s", screenMaterial.c_str(), material.c_str() );
+	skinName.Replace( ".", "_" );
+	idDeclSkin* decl = const_cast<idDeclSkin*>(declManager->FindSkin(skinName));
+	decl->SetText(va("skin %s\n{\n\t\"%s\"\t\"%s\"\n}\n",
+		skinName.c_str(), screenMaterial.c_str(), material.c_str()));
+	decl->Invalidate();
+	const idDeclSkin *skin = declManager->FindSkin( skinName );
+
+	if ( display )	{
+		display->Show();
+		display->SetSkin( skin );
+	}
+}
+
+/*
+================
+idSecurityCamera::UpdateScreen - make it so camera display still turns off after camera is destroyed
+================
+*/
+void idSecurityCamera::UpdateScreen( void )
+{
+	idEntity *display = cameraDisplay.GetEntity();
+	if ( !display )	{
+		return;
+	}
+
+	if ( !powerOn )	{
+		SetScreenMaterial( "mtr_cameradisplay_off" );
+	}
+	else if ( state == STATE_DEAD )	{
+		SetScreenMaterial( "mtr_cameradisplay_destroyed" );
+	}
+	else {
+		// live feed: restore the monitor's own skin
+		idStr skin = display->spawnArgs.GetString( "skin", "" );
+		display->SetSkin( skin.IsEmpty() ? NULL : declManager->FindSkin( skin ) );
+		display->Show();
+	}
+}
+
+/*				
+================																						 
 idSecurityCamera::Event_AddLight
 ================
 */
@@ -1953,12 +2041,8 @@ void idSecurityCamera::Killed( idEntity *inflictor, idEntity *attacker, int dama
 		light->PostEventMS( &EV_Remove, 0 );
 	}
 
-	// Turn off the display screen
-
-	if ( cameraDisplay.GetEntity() )
-	{
-		cameraDisplay.GetEntity()->Hide();
-	}
+		// Show the "destroyed" material on the display screen if camera is destroyed
+	UpdateScreen();
 
 	// Activate sparks
 	if ( spawnArgs.GetBool("sparks", "1") )
@@ -2059,6 +2143,7 @@ void idSecurityCamera::Activate(idEntity* activator)
 		TriggerGuis();
 	}
 	
+	UpdateScreen();													   
 	// handle sparks (post-destruction)
 	if ( state == STATE_DEAD && spawnArgs.GetBool("sparks", "1") && sparksPowerDependent )
 	{
@@ -2151,19 +2236,6 @@ void idSecurityCamera::Activate(idEntity* activator)
 		Event_SetSkin(spawnArgs.GetString("skin_off", "security_camera_off"));
 	}
 
-	// Toggle display screen
-
-	if ( cameraDisplay.GetEntity() )
-	{
-		if ( powerOn )
-		{
-			cameraDisplay.GetEntity()->Show();
-		}
-		else
-		{
-			cameraDisplay.GetEntity()->Hide();
-		}
-	}
 }
 
 /*

@@ -200,6 +200,10 @@ private:
 	void					PostSpawn( void );
 	void					TriggerSparks( void );
 	void					UpdateColors( void );
+	
+	void					UpdateScreen( void );						   
+	void					SetScreenMaterial( const char *spawnArg, bool updateScreen = true );
+	idStr					screenMaterial;	
 
 	virtual void			Activate( idEntity* activator ) override;
 	bool					IsEntityHiddenByDarkness(idEntity* actor, const float sightThreshold);
