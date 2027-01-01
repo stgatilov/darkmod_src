@@ -1026,7 +1026,7 @@ void idTurret::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	else
 	{
 		if ( m_bPower )
-			str = spawnArgs.GetString("fx_damage_nopower");
+			str = spawnArgs.GetString("fx_damage");
 		else
 			str = spawnArgs.GetString("fx_damage_nopower");
 	}

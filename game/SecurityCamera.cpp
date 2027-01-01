@@ -1428,7 +1428,7 @@ void idSecurityCamera::TriggerSparks( void )
 
 	StopSound(SND_CHANNEL_BODY2, false);
 	StartSound("snd_sparks", SND_CHANNEL_BODY2, 0, false, NULL);
-	nextSparkTime = gameLocal.time + SEC2MS(sparksInterval) + SEC2MS(gameLocal.random.RandomInt(sparksIntervalRand));
+	nextSparkTime = gameLocal.time + SEC2MS(sparksInterval) + SEC2MS(gameLocal.random.RandomFloat() * sparksIntervalRand);
 }
 
 /*
@@ -1467,7 +1467,7 @@ void idSecurityCamera::Think( void )
 		switch ( state )
 		{
 		case STATE_SWEEPING:
-			if ( FindEnemies() )
+			if ((gameLocal.framenum + entityNumber) % 3 == 0 && FindEnemies())  // #6760 Amadeus - No need to scan for enemies every frame
 			{
 				StopSound(SND_CHANNEL_ANY, false);
 				StartSound("snd_sight", SND_CHANNEL_BODY, 0, false, NULL);
@@ -1551,6 +1551,13 @@ void idSecurityCamera::Think( void )
 		case STATE_ALERTED:
 			if ( gameLocal.time < endAlertTime )
 			{
+				// #6760 Amadeus - prevents alert from stopping on non-following cameras
+				
+				if (!(following && rotate && !stationary))
+				{
+					FindEnemies();
+				}
+
 				// is it time to sound the alert again?
 				if ( gameLocal.time >= nextAlertTime )
 				{
@@ -2145,12 +2152,15 @@ void idSecurityCamera::Activate(idEntity* activator)
 		TriggerGuis();
 	}
 	
-	UpdateScreen();													   
+	UpdateScreen();		
+	// Amadeus #6760 - Refactored this section to prevent issue with incorrect skin showing when toggling destroyed camera
 	// handle sparks (post-destruction)
-	if ( state == STATE_DEAD && spawnArgs.GetBool("sparks", "1") && sparksPowerDependent )
-	{
-		if ( powerOn )
-		{
+	if (state == STATE_DEAD)	{
+		if (!spawnArgs.GetBool("sparks", "1") || !sparksPowerDependent)	{
+			return;
+		}
+
+		if (powerOn)	{
 			nextSparkTime = gameLocal.time;
 			BecomeActive(TH_UPDATEPARTICLES);
 		}
@@ -2159,11 +2169,12 @@ void idSecurityCamera::Activate(idEntity* activator)
 			BecomeInactive(TH_UPDATEPARTICLES);
 
 			// toggle off looping particles
-			if ( sparksOn && !sparksPeriodic )
-			{
-				idEntity *sparksEntity = sparks.GetEntity();
+			if (sparksOn && !sparksPeriodic)	{
+				idEntity* sparksEntity = sparks.GetEntity();
 
-				sparksEntity->Activate(NULL);
+				if (sparksEntity)	{
+					sparksEntity->Activate(NULL);
+				}
 				StopSound(SND_CHANNEL_BODY2, false);
 				sparksOn = false;
 			}
