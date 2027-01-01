@@ -197,6 +197,7 @@ void idSecurityCamera::Save( idSaveGame *savefile ) const {
 	savefile->WriteVec3(colorSweeping);
 	savefile->WriteVec3(colorSighted);
 	savefile->WriteVec3(colorAlerted);
+	savefile->WriteBool(following);
 }
 
 /*
@@ -308,6 +309,7 @@ void idSecurityCamera::Restore( idRestoreGame *savefile ) {
 	savefile->ReadVec3(colorSweeping);
 	savefile->ReadVec3(colorSighted);
 	savefile->ReadVec3(colorAlerted);
+	savefile->ReadBool(following);
 	const char *destroyed = spawnArgs.GetString( "mtr_cameradisplay_destroyed", "" );  // amadeus #6760
 	if ( destroyed[0] )
 	{
@@ -2009,7 +2011,7 @@ void idSecurityCamera::Killed( idEntity *inflictor, idEntity *attacker, int dama
 	else
 	{
 		if ( powerOn ) {
-			str = spawnArgs.GetString("fx_damage_nopower");
+			str = spawnArgs.GetString("fx_damage");
 		}
 		else if ( !powerOn ) {
 			str = spawnArgs.GetString("fx_damage_nopower");
